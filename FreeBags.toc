@@ -1,0 +1,23 @@
+## Interface: 16001
+## Title: Free Bags
+## Notes: All your bags in one compact window: search, quality borders, item level, free slots, money, sort. /fbags
+## Category: Inventory
+## Author: DecardCain
+## Version: 0.1.0
+## IconTexture: Interface\AddOns\FreeBags\Media\icon
+## OptionalDeps: FreeHub, LibSharedMedia-3.0, SharedMediaAdditionalFonts
+## SavedVariables: FreeBagsDB
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
+Libs\LibFreeProfiles-1.0\LibFreeProfiles-1.0.lua
+Libs\LibFreeMedia-1.0\LibFreeMedia-1.0.lua
+Libs\LibFreeUI-1.0\LibFreeUI-1.0.lua
+
+Defaults.lua
+Core.lua
+Bags.lua
+Options.lua
+Minimap.lua

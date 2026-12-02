@@ -1,0 +1,13 @@
+package-as: FreeBags
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - README.md
+  - CHANGELOG-history.md
+  - curseforge
+  - tests
+  - tests
+  - tests
