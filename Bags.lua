@@ -1,24 +1,53 @@
--- Free Bags - all bags in one window.
+-- Free Bags - all bags in one window, and the bank in a second one (0.3).
 --
 -- Read in EllesmereUI's Bags (no code copied):
 --   * a slot is the game's own item button (ContainerFrameItemButtonTemplate) on a parent frame that carries the
 --     bag ID; the button carries the slot. Using, moving and selling items then go through the game's own code;
---   * secure buttons are never created in combat: the pool is made at login, and a missing one waits for combat end;
+--   * secure buttons are never created in combat: the pool is made at login (bank: when it opens), and a missing
+--     one waits for combat end;
 --   * the game's bag windows are kept closed out of sight (moved into a hidden frame), except Forever's keyring;
+--     the game's bank window too, while the bank is open (closing ours closes the bank);
 --   * opening and closing follow the game's own functions through post-hooks (ToggleBackpack, ToggleBag, OpenAllBags,
 --     CloseAllBags, ToggleAllBags); one key press can call two of them, so a second toggle in the same frame is ignored.
 
 local ADDON, ns = ...
 local UI = LibStub("LibFreeUI-1.0")
+local LFM = LibStub("LibFreeMedia-1.0", true)
 local C = UI.C
 
-local win, slots, parents = nil, {}, {}
+local slots, parents = {}, {}
 local query = ""
 local lastToggle = -1
 local pendingCombat = false
+local win, bankWin
+local hidden
 
-local BAGS = {}
-for b = 0, (NUM_BAG_SLOTS or 4) do BAGS[#BAGS + 1] = b end
+local function P() return ns.P() end
+
+-- ------------------------------------------------------------ bag lists
+local function BagList()
+    local out = {}
+    for b = 0, (NUM_BAG_SLOTS or 4) do out[#out + 1] = b end
+    local rb = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
+    if rb and rb > (NUM_BAG_SLOTS or 4) then out[#out + 1] = rb end
+    return out
+end
+ns.BagList = BagList
+
+-- pure-ish: bank containers the client knows (only those with slots are drawn)
+function ns.BankList()
+    local E = Enum and Enum.BagIndex or {}
+    local out, seen = {}, {}
+    local function add(id) if id and not seen[id] then seen[id] = true; out[#out + 1] = id end end
+    add(E.Bank or BANK_CONTAINER or -1)
+    local n = NUM_BANKBAGSLOTS or 7
+    for i = 1, n do
+        if E["BankBag_" .. i] then add(E["BankBag_" .. i])
+        elseif not E.ReagentBag and not E.CharacterBankTab_1 then add((NUM_BAG_SLOTS or 4) + i) end
+    end
+    for i = 1, 6 do add(E["CharacterBankTab_" .. i]) end
+    return out
+end
 
 -- ------------------------------------------------------------ pure helpers
 -- does an item match the search? (name or type, case-insensitive; empty query matches all)
@@ -34,39 +63,67 @@ function ns.SlotXY(i, cols, size, gap)
     local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
     return col * (size + gap), -row * (size + gap)
 end
+-- next position when a new bag starts a new row (split mode): i = slots placed so far
+function ns.NextRowStart(i, cols)
+    if i % cols == 0 then return i end
+    return i + (cols - i % cols)
+end
 function ns.MoneyText(c)
     c = math.floor(c or 0)
     return string.format("|cffffd25a%dg|r |cffc7c7cf%ds|r |cffeda55f%dc|r", math.floor(c / 10000), math.floor(c / 100) % 100, c % 100)
 end
 
 -- new item? (setting on, slot filled, game says new; any error = not new)
-function ns.IsNew(P, info, bag, slot)
-    if not (P.newGlow and info and C_NewItems and C_NewItems.IsNewItem) then return false end
+function ns.IsNew(Pr, info, bag, slot)
+    if not (Pr.newGlow and info and C_NewItems and C_NewItems.IsNewItem) then return false end
     local ok, new = pcall(C_NewItems.IsNewItem, bag, slot)
     return ok and new == true
 end
 
+-- pure: the window's corner offset from the screen's same corner (scaled units of the window)
+function ns.CornerOffset(corner, l, b, r, t, sw, sh)
+    local x = corner:find("LEFT") and l or (r - sw)
+    local y = corner:find("BOTTOM") and b or (t - sh)
+    return x, y
+end
+
 -- ------------------------------------------------------------ slots
-local function Parent(bag)
-    if parents[bag] then return parents[bag] end
-    local f = CreateFrame("Frame", nil, win.grid)
+local function Parent(w, bag)
+    local key = (w == bankWin and "b" or "p") .. bag
+    if parents[key] then return parents[key] end
+    local f = CreateFrame("Frame", nil, w.grid)
     f:SetID(bag); f:SetAllPoints()
-    parents[bag] = f
+    parents[key] = f
     return f
 end
 
-local function MakeSlot(bag, slot)
+local LEVEL_POINTS = { TOPLEFT = { "TOPLEFT", 2, -2 }, TOPRIGHT = { "TOPRIGHT", -2, -2 },
+                       BOTTOMLEFT = { "BOTTOMLEFT", 2, 2 }, CENTER = { "CENTER", 0, 0 } }
+
+local function StyleSlot(btn)
+    local p = P()
+    local font = p.font or "ARIALN"
+    if LFM then
+        LFM:SetFont(btn.fbLevel, font, tonumber(p.levelSize) or 11, "OUTLINE")
+        local count = btn.Count or (btn.GetName and btn:GetName() and _G[btn:GetName() .. "Count"])
+        if type(count) == "table" then LFM:SetFont(count, font, tonumber(p.countSize) or 12, "OUTLINE") end
+    end
+    local lp = LEVEL_POINTS[p.levelPos or "TOPLEFT"] or LEVEL_POINTS.TOPLEFT
+    btn.fbLevel:ClearAllPoints(); btn.fbLevel:SetPoint(lp[1], lp[2], lp[3])
+    btn.fbEmpty:SetColorTexture(1, 1, 1, tonumber(p.emptyAlpha) or 0.05)
+end
+
+local function MakeSlot(w, bag, slot)
     if InCombatLockdown() then return nil end
     local key = bag * 100 + slot
     if slots[key] then return slots[key] end
-    local btn = CreateFrame("ItemButton", nil, Parent(bag), "ContainerFrameItemButtonTemplate")
+    local btn = CreateFrame("ItemButton", nil, Parent(w, bag), "ContainerFrameItemButtonTemplate")
     btn:SetID(slot)
     btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     btn:RegisterForDrag("LeftButton")
     btn.fbBag, btn.fbSlot = bag, slot
     btn.fbLevel = btn:CreateFontString(nil, "OVERLAY"); UI.SetFont(btn.fbLevel, 11, "OUTLINE")
-    btn.fbLevel:SetPoint("TOPLEFT", 2, -2)
-    btn.fbEmpty = btn:CreateTexture(nil, "BACKGROUND", nil, -1); btn.fbEmpty:SetAllPoints(); btn.fbEmpty:SetColorTexture(1, 1, 1, 0.05)
+    btn.fbEmpty = btn:CreateTexture(nil, "BACKGROUND", nil, -1); btn.fbEmpty:SetAllPoints()
     -- new item: our own soft glow (the template's NewItemTexture is not on every client), cleared on hover
     btn.fbNew = btn:CreateTexture(nil, "OVERLAY", nil, 2); btn.fbNew:SetAllPoints()
     btn.fbNew:SetTexture("Interface\\Buttons\\UI-ActionButton-Border"); btn.fbNew:SetBlendMode("ADD")
@@ -77,11 +134,12 @@ local function MakeSlot(bag, slot)
             if C_NewItems and C_NewItems.RemoveNewItem then C_NewItems.RemoveNewItem(self.fbBag, self.fbSlot) end
         end
     end)
+    StyleSlot(btn)
     slots[key] = btn
     return btn
 end
 
-local function Fill(btn, P)
+local function Fill(btn, p)
     local bag, slot = btn.fbBag, btn.fbSlot
     local info = C_Container.GetContainerItemInfo(bag, slot)
     local tex = info and info.iconFileID
@@ -89,9 +147,10 @@ local function Fill(btn, P)
     if SetItemButtonCount then SetItemButtonCount(btn, info and info.stackCount or 0) end
     if SetItemButtonDesaturated then SetItemButtonDesaturated(btn, info and info.isLocked) end
     local q = info and info.quality
-    if SetItemButtonQuality then SetItemButtonQuality(btn, (P.qualityBorders and q and q >= 2) and q or nil, info and info.hyperlink) end
+    local bq = tonumber(p.borderQuality) or 2
+    if SetItemButtonQuality then SetItemButtonQuality(btn, (p.qualityBorders and q and q >= bq) and q or nil, info and info.hyperlink) end
     btn.fbEmpty:SetShown(not info)
-    btn.fbNew:SetShown(ns.IsNew(P, info, bag, slot))
+    btn.fbNew:SetShown(ns.IsNew(p, info, bag, slot))
     -- cooldown
     if btn.Cooldown and C_Container.GetContainerItemCooldown and CooldownFrame_Set then
         local start, dur, enable = C_Container.GetContainerItemCooldown(bag, slot)
@@ -99,109 +158,161 @@ local function Fill(btn, P)
     end
     -- item level on equipment
     local lvl = ""
-    if P.itemLevel and info and info.hyperlink and C_Item.GetDetailedItemLevelInfo then
+    if p.itemLevel and info and info.hyperlink and C_Item.GetDetailedItemLevelInfo then
         local equip = select(9, C_Item.GetItemInfo(info.hyperlink))
-        if equip and equip ~= "" and equip ~= "INVTYPE_BAG" and (q or 0) >= 1 then lvl = C_Item.GetDetailedItemLevelInfo(info.hyperlink) or "" end
+        if equip and equip ~= "" and equip ~= "INVTYPE_BAG" and (q or 0) >= (tonumber(p.levelQuality) or 1) then
+            lvl = C_Item.GetDetailedItemLevelInfo(info.hyperlink) or ""
+        end
+        if lvl ~= "" and q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q] then
+            local c = ITEM_QUALITY_COLORS[q]; btn.fbLevel:SetTextColor(c.r, c.g, c.b)
+        else btn.fbLevel:SetTextColor(1, 1, 1) end
     end
     btn.fbLevel:SetText(lvl)
     -- search and junk
     local alpha = 1
     if info then
         local name, _, _, _, _, kind = C_Item.GetItemInfo(info.hyperlink or "")
-        if not ns.Matches(query, name, kind) then alpha = 0.2
-        elseif P.junkDim and q == 0 then alpha = 0.55 end
+        if not ns.Matches(query, name, kind) then alpha = tonumber(p.searchAlpha) or 0.2
+        elseif p.junkDim and q == 0 then alpha = tonumber(p.junkAlpha) or 0.55 end
     end
     btn:SetAlpha(alpha)
+    return info ~= nil
 end
 
-local function Layout()
-    if not win then return end
-    local P = ns.P()
-    local cols, size, gap = tonumber(P.columns) or 12, tonumber(P.slotSize) or 36, tonumber(P.spacing) or 4
-    local i, free, total = 0, 0, 0
-    for _, bag in ipairs(BAGS) do
+local function Layout(w)
+    if not w then return end
+    local p = P()
+    local isBank = w == bankWin
+    local cols = tonumber(isBank and p.bankColumns or p.columns) or 12
+    local size, gap = tonumber(p.slotSize) or 36, tonumber(p.spacing) or 4
+    local pad = tonumber(p.padding) or 10
+    local list = w.bags()
+    if p.reverse then local r = {} for i = #list, 1, -1 do r[#r + 1] = list[i] end list = r end
+    local i, free, total, keptEmpty = 0, 0, 0, false
+    for bi, bag in ipairs(list) do
         local n = C_Container.GetContainerNumSlots(bag) or 0
-        for slot = 1, n do
-            local btn = slots[bag * 100 + slot] or MakeSlot(bag, slot)
+        if p.splitBags and bi > 1 and n > 0 then i = ns.NextRowStart(i, cols) end
+        local from, to, step = 1, n, 1
+        if p.reverse then from, to, step = n, 1, -1 end
+        for slot = from, to, step do
+            local btn = slots[bag * 100 + slot] or MakeSlot(w, bag, slot)
             if not btn then pendingCombat = true else
-                i = i + 1
                 total = total + 1
-                btn:SetSize(size, size)
-                btn:ClearAllPoints()
-                local x, y = ns.SlotXY(i, cols, size, gap)
-                btn:SetPoint("TOPLEFT", win.grid, "TOPLEFT", x, y)
-                Fill(btn, P)
-                if not C_Container.GetContainerItemInfo(bag, slot) then free = free + 1 end
-                btn:Show()
+                StyleSlot(btn)
+                local filled = Fill(btn, p)
+                if not filled then free = free + 1 end
+                local show = filled or not p.hideEmpty or not keptEmpty
+                if not filled and p.hideEmpty then keptEmpty = true end
+                if show then
+                    i = i + 1
+                    btn:SetSize(size, size)
+                    btn:ClearAllPoints()
+                    local x, y = ns.SlotXY(i, cols, size, gap)
+                    btn:SetPoint("TOPLEFT", w.grid, "TOPLEFT", x, y)
+                    btn:Show()
+                else btn:Hide() end
             end
         end
         -- slots beyond a smaller bag
-        for slot = n + 1, 40 do local b = slots[bag * 100 + slot]; if b then b:Hide() end end
+        for slot = n + 1, 98 do local b = slots[bag * 100 + slot]; if b then b:Hide() else break end end
     end
     local rowsN = math.max(1, math.ceil(i / cols))
-    win.grid:SetSize(cols * (size + gap) - gap, rowsN * (size + gap) - gap)
-    win:SetSize(win.grid:GetWidth() + 20, win.grid:GetHeight() + 92)
-    win.free:SetText(free .. " / " .. total .. " free")
-    win.money:SetText(ns.MoneyText(GetMoney()))
-    win:SetScale(tonumber(P.scale) or 1)
+    local usedCols = math.min(cols, math.max(i, 1))
+    if not p.hideEmpty then usedCols = cols end
+    local head = (p.showTitle ~= false or isBank) and 38 or (pad + 28)
+    local foot = (p.showFree ~= false or p.showMoney ~= false) and 40 or pad
+    w.grid:ClearAllPoints(); w.grid:SetPoint("TOPLEFT", pad, -head)
+    w.grid:SetSize(usedCols * (size + gap) - gap, rowsN * (size + gap) - gap)
+    w:SetSize(math.max(w.grid:GetWidth() + 2 * pad, 300), w.grid:GetHeight() + head + foot)
+    w.bg:SetColorTexture(C.bg[1], C.bg[2], C.bg[3], tonumber(p.bgAlpha) or 0.97)
+    w.free:SetText(free .. " / " .. total .. " free"); w.free:SetShown(p.showFree ~= false)
+    w.money:SetText(ns.MoneyText(GetMoney())); w.money:SetShown(p.showMoney ~= false and not isBank)
+    w.title:SetShown(p.showTitle ~= false or isBank)
+    w.sortB:SetShown(p.showSort ~= false)
+    w:SetScale(tonumber(p.scale) or 1)
 end
-ns.LayoutBags = Layout
+ns.LayoutBags = function() Layout(win); if bankWin and bankWin:IsShown() then Layout(bankWin) end end
 
 -- ------------------------------------------------------------ window
-local function Place()
-    local P = ns.P()
-    win:ClearAllPoints()
-    if P.pos then win:SetPoint("CENTER", UIParent, "CENTER", P.pos.x, P.pos.y)
-    else win:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -60, 110) end
+local function Place(w)
+    local p = P()
+    local posKey = w == bankWin and "bankPos" or "pos"
+    local pos = p[posKey]
+    w:ClearAllPoints()
+    if pos and pos.corner then
+        w:SetPoint(pos.corner, UIParent, pos.corner, pos.x, pos.y)
+    elseif pos and pos.x then
+        w:SetPoint("CENTER", UIParent, "CENTER", pos.x, pos.y)      -- 0.2 position
+    elseif w == bankWin then
+        w:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 60, -120)
+    else
+        w:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -60, 110)
+    end
 end
 
-local function Build()
-    win = CreateFrame("Frame", "FreeBagsFrame", UIParent)
-    win:SetFrameStrata("HIGH"); win:SetToplevel(true); win:EnableMouse(true); win:SetMovable(true); win:SetClampedToScreen(true)
-    tinsert(UISpecialFrames, "FreeBagsFrame")
-    local bg = win:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(unpack(C.bg))
-    local top = win:CreateTexture(nil, "BORDER"); top:SetHeight(2); top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetColorTexture(unpack(C.accent))
-    win:RegisterForDrag("LeftButton")
-    win:SetScript("OnDragStart", win.StartMoving)
-    win:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        local cx, cy = self:GetCenter(); local ux, uy = UIParent:GetCenter(); local s = self:GetScale()
-        ns.P().pos = { x = math.floor(cx * s - ux + 0.5) / s, y = math.floor(cy * s - uy + 0.5) / s }
-        Place()
-    end)
-    local title = win:CreateFontString(nil, "OVERLAY"); UI.SetFont(title, 14); title:SetPoint("TOPLEFT", 10, -10); title:SetText("Bags")
-    title:SetTextColor(unpack(C.text))
+local function SavePlace(w)
+    local p = P()
+    local corner = w == bankWin and "TOPLEFT" or (p.anchor or "BOTTOMRIGHT")
+    local s = w:GetScale()
+    local sw, sh = UIParent:GetWidth() / s, UIParent:GetHeight() / s
+    local x, y = ns.CornerOffset(corner, w:GetLeft(), w:GetBottom(), w:GetRight(), w:GetTop(), sw, sh)
+    p[w == bankWin and "bankPos" or "pos"] = { corner = corner, x = math.floor(x + 0.5), y = math.floor(y + 0.5) }
+    Place(w)
+end
+-- the anchor setting changed: keep the window where it is, re-anchored on the new corner
+function ns.ReAnchor() if win then SavePlace(win) end end
+
+local function SmallButton(parent, text, w)
+    local b = CreateFrame("Button", nil, parent); b:SetSize(w, 22)
+    local bg = b:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(unpack(C.control))
+    local t = b:CreateFontString(nil, "OVERLAY"); UI.SetFont(t, 12); t:SetPoint("CENTER"); t:SetText(text); t:SetTextColor(unpack(C.text))
+    b:SetScript("OnEnter", function() bg:SetColorTexture(unpack(C.hover)) end)
+    b:SetScript("OnLeave", function() bg:SetColorTexture(unpack(C.control)) end)
+    return b
+end
+
+local function Build(name, titleText, bags, onClose, onSort)
+    local w = CreateFrame("Frame", name, UIParent)
+    w:SetFrameStrata("HIGH"); w:SetToplevel(true); w:EnableMouse(true); w:SetMovable(true); w:SetClampedToScreen(true)
+    tinsert(UISpecialFrames, name)
+    w.bags = bags
+    w.bg = w:CreateTexture(nil, "BACKGROUND"); w.bg:SetAllPoints(); w.bg:SetColorTexture(unpack(C.bg))
+    local top = w:CreateTexture(nil, "BORDER"); top:SetHeight(2); top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetColorTexture(unpack(C.accent))
+    w:RegisterForDrag("LeftButton")
+    w:SetScript("OnDragStart", function(self) if not P().locked then self:StartMoving() end end)
+    w:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); if not P().locked then SavePlace(self) end end)
+    w.title = w:CreateFontString(nil, "OVERLAY"); UI.SetFont(w.title, 14); w.title:SetPoint("TOPLEFT", 10, -10); w.title:SetText(titleText)
+    w.title:SetTextColor(unpack(C.text))
     -- search
-    local search = CreateFrame("EditBox", nil, win); search:SetSize(180, 22); search:SetPoint("TOPLEFT", 60, -6)
+    local search = CreateFrame("EditBox", nil, w); search:SetSize(180, 22); search:SetPoint("TOPLEFT", 64, -6)
     search:SetAutoFocus(false); search:SetTextInsets(6, 6, 0, 0); UI.SetFont(search, 12); search:SetTextColor(unpack(C.text))
     local sbg = search:CreateTexture(nil, "BACKGROUND"); sbg:SetAllPoints(); sbg:SetColorTexture(unpack(C.control))
     local ph = search:CreateFontString(nil, "OVERLAY"); UI.SetFont(ph, 12); ph:SetPoint("LEFT", 6, 0); ph:SetTextColor(unpack(C.muted)); ph:SetText("Search")
     search:SetScript("OnTextChanged", function(self, user)
         ph:SetShown(self:GetText() == "")
-        if user then query = self:GetText() or ""; Layout() end
+        if user then query = self:GetText() or ""; ns.LayoutBags() end
     end)
-    search:SetScript("OnEscapePressed", function(self) self:SetText(""); query = ""; ph:Show(); self:ClearFocus(); Layout() end)
+    search:SetScript("OnEscapePressed", function(self) self:SetText(""); query = ""; ph:Show(); self:ClearFocus(); ns.LayoutBags() end)
     search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    win.search = search
+    w.search = search
     -- sort and close
-    local close = CreateFrame("Button", nil, win); close:SetSize(22, 22); close:SetPoint("TOPRIGHT", -6, -6)
+    local close = CreateFrame("Button", nil, w); close:SetSize(22, 22); close:SetPoint("TOPRIGHT", -6, -6)
     local x = close:CreateFontString(nil, "OVERLAY"); UI.SetFont(x, 16); x:SetPoint("CENTER"); x:SetText("×"); x:SetTextColor(unpack(C.dim))
-    close:SetScript("OnClick", function() win:Hide() end)
-    local sort = CreateFrame("Button", nil, win); sort:SetSize(46, 22); sort:SetPoint("RIGHT", close, "LEFT", -6, 0)
-    local sbg2 = sort:CreateTexture(nil, "BACKGROUND"); sbg2:SetAllPoints(); sbg2:SetColorTexture(unpack(C.control))
-    local st = sort:CreateFontString(nil, "OVERLAY"); UI.SetFont(st, 12); st:SetPoint("CENTER"); st:SetText("Sort"); st:SetTextColor(unpack(C.text))
-    sort:SetScript("OnClick", function()
+    close:SetScript("OnClick", function() w:Hide(); if onClose then onClose() end end)
+    w.sortB = SmallButton(w, "Sort", 46); w.sortB:SetPoint("RIGHT", close, "LEFT", -6, 0)
+    w.sortB:SetScript("OnClick", function()
         if InCombatLockdown() then ns.Print("not during a fight.") return end
-        if C_Container.SortBags then C_Container.SortBags() elseif SortBags then SortBags() end
+        onSort()
     end)
     -- grid and footer
-    win.grid = CreateFrame("Frame", nil, win); win.grid:SetPoint("TOPLEFT", 10, -38)
-    win.free = win:CreateFontString(nil, "OVERLAY"); UI.SetFont(win.free, 12); win.free:SetPoint("BOTTOMLEFT", 10, 12); win.free:SetTextColor(unpack(C.dim))
-    win.money = win:CreateFontString(nil, "OVERLAY"); UI.SetFont(win.money, 12); win.money:SetPoint("BOTTOMRIGHT", -10, 12)
-    win:SetScript("OnShow", function() Layout() end)
-    win:SetScript("OnHide", function() search:ClearFocus() end)
-    win:Hide()
-    Place()
+    w.grid = CreateFrame("Frame", nil, w); w.grid:SetPoint("TOPLEFT", 10, -38)
+    w.free = w:CreateFontString(nil, "OVERLAY"); UI.SetFont(w.free, 12); w.free:SetPoint("BOTTOMLEFT", 10, 12); w.free:SetTextColor(unpack(C.dim))
+    w.money = w:CreateFontString(nil, "OVERLAY"); UI.SetFont(w.money, 12); w.money:SetPoint("BOTTOMRIGHT", -10, 12)
+    w:SetScript("OnShow", function(self) Layout(self) end)
+    w:SetScript("OnHide", function() search:ClearFocus() end)
+    w:Hide()
+    Place(w)
+    return w
 end
 
 function ns.ToggleBags(force)
@@ -211,24 +322,27 @@ function ns.ToggleBags(force)
     lastToggle = now
     win:SetShown(not win:IsShown())
 end
-local function OpenBags() if win and not win:IsShown() then win:Show() end end
+function ns.ShowBags() if win and not win:IsShown() then win:Show() end end
 local function CloseBags() if win and win:IsShown() then win:Hide() end end
 
--- ------------------------------------------------------------ the game's bag windows
-local hidden
-local function ParkBlizzard()
+-- ------------------------------------------------------------ the game's bag and bank windows
+local function Hidden()
     if not hidden then
         hidden = CreateFrame("Frame"); hidden:Hide(); hidden:SetAllPoints(UIParent)
         local home = ContainerFrameContainer or UIParent
         hidden:SetFrameStrata(home:GetFrameStrata()); hidden:SetFrameLevel(home:GetFrameLevel())
     end
+    return hidden
+end
+local function ParkBlizzard()
+    local h = Hidden()
     local KEYRING = Enum and Enum.BagIndex and Enum.BagIndex.Keyring
     for i = 1, 13 do
         local f = _G["ContainerFrame" .. i]
         local keyring = KEYRING and f and f:IsShown() and f.MatchesBagID and f:MatchesBagID(KEYRING)
-        if f and not keyring then f:SetParent(hidden) end
+        if f and not keyring then f:SetParent(h) end
     end
-    if ContainerFrameCombinedBags then ContainerFrameCombinedBags:SetParent(hidden) end
+    if ContainerFrameCombinedBags then ContainerFrameCombinedBags:SetParent(h) end
 end
 
 local function TakeOver()
@@ -244,21 +358,79 @@ local function TakeOver()
         end
         ns.ToggleBags(); ParkBlizzard()
     end)
-    hooksecurefunc("OpenAllBags", function() OpenBags(); ParkBlizzard() end)
+    hooksecurefunc("OpenAllBags", function() ns.ShowBags(); ParkBlizzard() end)
     hooksecurefunc("CloseAllBags", function() CloseBags() end)
 end
 
-ns.Module("bags", function()
-    Build()
-    -- make the slot pool now, out of combat
-    for _, bag in ipairs(BAGS) do
-        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do MakeSlot(bag, slot) end
+-- bank: the game's window stays open (the bank session needs it) but out of sight; ours shows the items
+local function BankOpened()
+    if not P().bank or not bankWin then return end
+    if BankFrame then
+        bankWin.gameParent = bankWin.gameParent or BankFrame:GetParent()
+        BankFrame:SetParent(Hidden())
     end
-    if ns.P().enabled then TakeOver() end
-    local function Dirty() if win:IsShown() then ns.Safe("layout", Layout) end end
-    for _, e in ipairs({ "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "PLAYER_MONEY", "INVENTORY_SEARCH_UPDATE", "BAG_CONTAINER_UPDATE" }) do
+    for _, bag in ipairs(bankWin.bags()) do
+        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do MakeSlot(bankWin, bag, slot) end
+    end
+    bankWin:Show()
+    ns.ShowBags()
+end
+local function BankClosed()
+    if bankWin then bankWin:Hide() end
+    if BankFrame and bankWin and bankWin.gameParent then BankFrame:SetParent(bankWin.gameParent) end
+end
+
+-- ------------------------------------------------------------ selling grey items
+-- pure: total value of the grey items in a list of { quality, price, count }
+function ns.JunkValue(list)
+    local v, n = 0, 0
+    for _, it in ipairs(list) do
+        if it.quality == 0 and (it.price or 0) > 0 then v = v + it.price * (it.count or 1); n = n + 1 end
+    end
+    return v, n
+end
+local function SellJunk()
+    if not P().sellJunk or not C_Container.UseContainerItem then return end
+    local sold = {}
+    for _, bag in ipairs(BagList()) do
+        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.quality == 0 and not info.hasNoValue and not info.isLocked and info.hyperlink then
+                local price = select(11, C_Item.GetItemInfo(info.hyperlink)) or 0
+                if price > 0 then
+                    sold[#sold + 1] = { quality = 0, price = price, count = info.stackCount or 1 }
+                    C_Container.UseContainerItem(bag, slot)
+                end
+            end
+        end
+    end
+    local v, n = ns.JunkValue(sold)
+    if n > 0 then ns.Print(string.format("sold %d grey item%s for %s.", n, n > 1 and "s" or "", ns.MoneyText(v))) end
+end
+
+ns.Module("bags", function()
+    win = Build("FreeBagsFrame", "Bags", BagList, nil, function()
+        if C_Container.SortBags then C_Container.SortBags() elseif SortBags then SortBags() end
+    end)
+    bankWin = Build("FreeBagsBankFrame", "Bank", ns.BankList, function() if CloseBankFrame then CloseBankFrame() end end, function()
+        if C_Container.SortBankBags then C_Container.SortBankBags() elseif SortBankBags then SortBankBags() end
+    end)
+    -- make the slot pool now, out of combat
+    for _, bag in ipairs(BagList()) do
+        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do MakeSlot(win, bag, slot) end
+    end
+    if P().enabled then TakeOver() end
+    local function Dirty()
+        if win:IsShown() then ns.Safe("layout", Layout, win) end
+        if bankWin:IsShown() then ns.Safe("layout bank", Layout, bankWin) end
+    end
+    for _, e in ipairs({ "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "PLAYER_MONEY", "INVENTORY_SEARCH_UPDATE",
+                         "BAG_CONTAINER_UPDATE", "PLAYERBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED" }) do
         ns.On(e, Dirty)
     end
+    ns.On("BANKFRAME_OPENED", function() ns.Safe("bank", BankOpened) end)
+    ns.On("BANKFRAME_CLOSED", function() ns.Safe("bank", BankClosed) end)
+    ns.On("MERCHANT_SHOW", function() ns.Safe("sell", SellJunk) end)
     ns.On("PLAYER_REGEN_ENABLED", function() if pendingCombat then pendingCombat = false; Dirty() end end)
-    ns.OnSetting(function() Place(); Dirty() end)
+    ns.OnSetting(function() Place(win); Place(bankWin); Dirty() end)
 end)

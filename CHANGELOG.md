@@ -1,3 +1,13 @@
+## Free Bags 0.3.0
+
+- **Bank** in a Free Bags window (search, sort, item levels, quality borders) next to your bags; closing it closes the bank. Can be turned off.
+- **Sell grey items** at vendors (off by default), with the total in the chat.
+- **Live preview**: your bag window opens beside the options and shows every change at once; an "Open the bags" button in the options.
+- **Window**: the corner it grows from, lock, background opacity, padding, title, Sort button, free slots and money can each be hidden.
+- **Slots**: each bag on new rows, last bag first, hide empty slots (one kept to drop items on), empty slot shade, font and size of stack counts.
+- **Items**: quality borders from white, green, blue or purple; item level place, size and quality colour; grey items and search opacity.
+- The options are split into tabs (Window, Slots, Bank & vendor, Profiles).
+
 ## Free Bags 0.2.0
 
 - **New items glow** until you hover them, so the loot you just picked up is easy to find (can be turned off).

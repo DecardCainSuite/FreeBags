@@ -16,8 +16,10 @@ frameMT._methods = {
     SetScript = function(self, name, fn) scripts[self] = scripts[self] or {}; scripts[self][name] = fn end,
     GetScript = function(self, name) return scripts[self] and scripts[self][name] end,
     HookScript = function(self, name, fn) scripts[self] = scripts[self] or {}; scripts[self]["hook:" .. name] = fn end,
-    CreateTexture = function() return setmetatable({}, frameMT) end,
-    CreateFontString = function() return setmetatable({ _text = "" }, frameMT) end,
+    CreateTexture = function(self) return setmetatable({ _parent = self }, frameMT) end,
+    CreateFontString = function(self) return setmetatable({ _text = "", _parent = self }, frameMT) end,
+    GetThumbTexture = function(self) self._thumb = self._thumb or setmetatable({ _parent = self }, frameMT); return self._thumb end,
+    GetNumPoints = function() return 0 end,
     SetText = function(self, t) self._text = t end,
     GetText = function(self) return self._text end,
     GetStringWidth = function() return 40 end,
@@ -35,10 +37,13 @@ frameMT._methods = {
     GetName = function(self) return self._name end,
     GetFrameLevel = function() return 1 end,
     GetFrameStrata = function() return "MEDIUM" end,
+    GetScale = function() return 1 end,
+    SetParent = function(self, p) self._parent = p end,
+    GetParent = function(self) return self._parent end,
 }
 ALLFRAMES = {}
 function CreateFrame(kind, name, parent)
-    local f = setmetatable({ _name = name }, frameMT)
+    local f = setmetatable({ _name = name, _parent = parent }, frameMT)
     table.insert(ALLFRAMES, f)
     if name then _G[name] = f end
     return f
@@ -66,6 +71,7 @@ date = os.date
 C_Timer = { After = function(_, fn) TIMERS = TIMERS or {}; table.insert(TIMERS, fn) end, NewTicker = function() return {} end }
 C_ChatInfo = { InChatMessagingLockdown = function() return LOCKDOWN or false end }
 UnitName = function() return "Decard" end
+GetRealmName = function() return "CAMWOW EU4 Realm 2 PvP" end
 UnitXP = function() return XP or 100 end
 UnitXPMax = function() return XPMAX or 1000 end
 GetMoney = function() return MONEY or 0 end

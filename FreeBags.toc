@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Free Bags
-## Notes: All your bags in one compact window: search, quality borders, item level, free slots, money, sort. /fbags
+## Notes: All your bags, and the bank, in compact windows: search, quality borders, item level, free slots, money, sort, sell grey items. /fbags
 ## Category: Inventory
 ## Author: DecardCain
 ## Version: 0.2.0

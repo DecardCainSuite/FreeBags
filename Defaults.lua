@@ -8,9 +8,38 @@ ns.DEFAULTS = {
     slotSize = 36,
     spacing = 4,
     scale = 1,
-    qualityBorders = true,   -- border in the item's quality colour (green and better)
+    qualityBorders = true,   -- border in the item's quality colour (from borderQuality and better)
     itemLevel = true,        -- item level on equipment
     junkDim = true,          -- grey items dimmed
     newGlow = true,          -- glow on items you just got, until you hover them
-    pos = nil,               -- { x, y } centre offset; nil = bottom right
+    pos = nil,               -- { corner, x, y } offset of the window's corner from the screen's same corner; nil = bottom right
+
+    -- 0.3: window
+    anchor = "BOTTOMRIGHT",  -- the corner that stays put when the window grows (more items, more columns)
+    locked = false,          -- no dragging
+    bgAlpha = 0.97,
+    padding = 10,
+    showTitle = true,
+    showSort = true,
+    showFree = true,
+    showMoney = true,
+    -- 0.3: slots
+    reverse = false,         -- last bag first
+    splitBags = false,       -- each bag starts a new row
+    hideEmpty = false,       -- empty slots hidden (one kept, to drop items on)
+    emptyAlpha = 0.05,       -- empty slot background
+    borderQuality = 2,       -- 1 = white and better, 2 = green, 3 = blue, 4 = purple
+    levelQuality = 1,        -- item level from this quality
+    levelPos = "TOPLEFT",    -- TOPLEFT | TOPRIGHT | BOTTOMLEFT | CENTER
+    levelSize = 11,
+    countSize = 12,
+    font = "ARIALN",
+    junkAlpha = 0.55,
+    searchAlpha = 0.2,
+    -- 0.3: bank and vendor
+    bank = true,             -- our own bank window (the game's one is kept out of sight while the bank is open)
+    bankColumns = 14,
+    bankPos = nil,
+    sellJunk = false,        -- sell grey items when a vendor opens
+    previewWithOptions = true, -- the bags open beside the options: a live preview with your own items
 }
