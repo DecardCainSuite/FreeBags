@@ -4,6 +4,7 @@
 ## Category: Inventory
 ## Author: DecardCain
 ## Version: 0.2.0
+## X-Curse-Project-ID: 1847099
 ## IconTexture: Interface\AddOns\FreeBags\Media\icon
 ## OptionalDeps: FreeHub, LibSharedMedia-3.0, SharedMediaAdditionalFonts
 ## SavedVariables: FreeBagsDB
