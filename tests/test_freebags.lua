@@ -33,13 +33,10 @@ eq("no runtime error", #(FreeBagsDB.errors or {}), 0)
 for _, e in ipairs(FreeBagsDB.errors or {}) do io.write("  error: " .. e.where .. ": " .. e.msg .. "\n") end
 io.write(string.format("%d passed, %d failed\n", pass, fail))
 pass, fail = 0, 0
-C_NewItems = { IsNewItem = function(b, s) return b == 0 and s == 1 end }
-eq("new on", ns.IsNew({ newGlow = true }, {}, 0, 1), true)
-eq("new other slot", ns.IsNew({ newGlow = true }, {}, 0, 2), false)
-eq("new off", ns.IsNew({ newGlow = false }, {}, 0, 1), false)
-eq("new empty", ns.IsNew({ newGlow = true }, nil, 0, 1), false)
-C_NewItems = { IsNewItem = function() error("x") end }
-eq("new error", ns.IsNew({ newGlow = true }, {}, 0, 1), false)
+-- 0.3.1: "new" comes from our own counts (see the 0.3.1 block)
+eq("new off", ns.IsNew({ newGlow = false }, { itemID = 1 }), false)
+eq("new empty", ns.IsNew({ newGlow = true }, nil), false)
+eq("not new before baseline", ns.IsNew({ newGlow = true }, { itemID = 99 }), false)
 io.write(string.format("0.2: %d passed, %d failed\n", pass, fail))
 
 -- 0.3
@@ -66,3 +63,13 @@ FIRE("MERCHANT_SHOW")
 eq("no error 0.3", #(FreeBagsDB.errors or {}), 0)
 for _, e in ipairs(FreeBagsDB.errors or {}) do io.write("  error: " .. e.where .. ": " .. e.msg .. "\n") end
 io.write(string.format("0.3: %d passed, %d failed\n", pass, fail))
+
+-- 0.3.1
+pass, fail = 0, 0
+local base = { [1] = 5, [2] = 1 }
+local new = ns.NewCounts({ [1] = 5, [2] = 3, [3] = 1 }, base)
+eq("more = new", new[2], true); eq("brand new", new[3], true); eq("same = old", new[1], nil)
+new = ns.NewCounts({ [1] = 2 }, base)
+eq("fewer lowers base", base[1], 2); eq("gone -> 0", base[2], 0)
+eq("bank pos reset", ns.P().bankPosV, 2)
+io.write(string.format("0.3.1: %d passed, %d failed\n", pass, fail))

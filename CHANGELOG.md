@@ -1,5 +1,8 @@
 ## Free Bags 0.3.0
 
+- New-item glow: Free Bags now tracks it itself (more of an item than at login, until you hover it): after a /reload items no longer all look new, and sorting does not light them up.
+- The game's own new-item and shop glows are kept off the slots.
+- The bank opens beside the bags (on the side with more room) until you move it.
 - **Bank** in a Free Bags window (search, sort, item levels, quality borders) next to your bags; closing it closes the bank. Can be turned off.
 - **Sell grey items** at vendors (off by default), with the total in the chat.
 - **Live preview**: your bag window opens beside the options and shows every change at once; an "Open the bags" button in the options.

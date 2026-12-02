@@ -73,11 +73,57 @@ function ns.MoneyText(c)
     return string.format("|cffffd25a%dg|r |cffc7c7cf%ds|r |cffeda55f%dc|r", math.floor(c / 10000), math.floor(c / 100) % 100, c % 100)
 end
 
--- new item? (setting on, slot filled, game says new; any error = not new)
-function ns.IsNew(Pr, info, bag, slot)
-    if not (Pr.newGlow and info and C_NewItems and C_NewItems.IsNewItem) then return false end
-    local ok, new = pcall(C_NewItems.IsNewItem, bag, slot)
-    return ok and new == true
+-- new items: our own count per item, taken at login. An item is new when you now have more of it than at login
+-- (or than when you last hovered it). The game's own "new item" flags came back on every slot at each /reload on
+-- Forever, and sorting or moving items does not change the counts.
+-- pure: totals = { [itemID] = count now }, base = { [itemID] = count known }; lowers base when you have fewer
+function ns.NewCounts(totals, base)
+    local new = {}
+    for id, n in pairs(totals) do
+        local b = base[id]
+        if b == nil then new[id] = true
+        elseif n < b then base[id] = n
+        elseif n > b then new[id] = true end
+    end
+    for id in pairs(base) do if not totals[id] then base[id] = 0 end end
+    return new
+end
+local baseCounts, newIDs = nil, {}
+local function Totals()
+    local t = {}
+    for _, bag in ipairs(BagList()) do
+        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.itemID then t[info.itemID] = (t[info.itemID] or 0) + (info.stackCount or 1) end
+        end
+    end
+    return t
+end
+function ns.TakeBaseline() baseCounts = Totals(); newIDs = {} end
+local function RefreshNew()
+    if not baseCounts then return end      -- taken a few seconds after login, once the bags are known
+    newIDs = ns.NewCounts(Totals(), baseCounts)
+end
+function ns.IsNew(Pr, info)
+    return Pr.newGlow and info and info.itemID and newIDs[info.itemID] and true or false
+end
+local function Seen(itemID)
+    if not itemID or not baseCounts then return end
+    local t = Totals()
+    baseCounts[itemID] = t[itemID] or 0
+    newIDs[itemID] = nil
+end
+
+-- the template's own glows (new item, shop item): never ours to show
+local function QuietTemplate(btn)
+    for _, k in ipairs({ "NewItemTexture", "BattlepayItemTexture" }) do
+        local t = btn[k]
+        if type(t) == "table" and t.Hide then t:Hide() end
+    end
+    for _, k in ipairs({ "flashAnim", "newitemglowAnim" }) do
+        local a = btn[k]
+        if type(a) == "table" and a.Stop then a:Stop() end
+    end
 end
 
 -- pure: the window's corner offset from the screen's same corner (scaled units of the window)
@@ -121,7 +167,7 @@ local function MakeSlot(w, bag, slot)
     btn:SetID(slot)
     btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     btn:RegisterForDrag("LeftButton")
-    btn.fbBag, btn.fbSlot = bag, slot
+    btn.fbBag, btn.fbSlot, btn.fbBank = bag, slot, (w == bankWin)
     btn.fbLevel = btn:CreateFontString(nil, "OVERLAY"); UI.SetFont(btn.fbLevel, 11, "OUTLINE")
     btn.fbEmpty = btn:CreateTexture(nil, "BACKGROUND", nil, -1); btn.fbEmpty:SetAllPoints()
     -- new item: our own soft glow (the template's NewItemTexture is not on every client), cleared on hover
@@ -131,7 +177,9 @@ local function MakeSlot(w, bag, slot)
     btn:HookScript("OnEnter", function(self)
         if self.fbNew:IsShown() then
             self.fbNew:Hide()
-            if C_NewItems and C_NewItems.RemoveNewItem then C_NewItems.RemoveNewItem(self.fbBag, self.fbSlot) end
+            local info = C_Container.GetContainerItemInfo(self.fbBag, self.fbSlot)
+            Seen(info and info.itemID)
+            ns.LayoutBags()
         end
     end)
     StyleSlot(btn)
@@ -150,7 +198,8 @@ local function Fill(btn, p)
     local bq = tonumber(p.borderQuality) or 2
     if SetItemButtonQuality then SetItemButtonQuality(btn, (p.qualityBorders and q and q >= bq) and q or nil, info and info.hyperlink) end
     btn.fbEmpty:SetShown(not info)
-    btn.fbNew:SetShown(ns.IsNew(p, info, bag, slot))
+    btn.fbNew:SetShown(not btn.fbBank and ns.IsNew(p, info) or false)
+    QuietTemplate(btn)
     -- cooldown
     if btn.Cooldown and C_Container.GetContainerItemCooldown and CooldownFrame_Set then
         local start, dur, enable = C_Container.GetContainerItemCooldown(bag, slot)
@@ -187,6 +236,7 @@ local function Layout(w)
     local size, gap = tonumber(p.slotSize) or 36, tonumber(p.spacing) or 4
     local pad = tonumber(p.padding) or 10
     local list = w.bags()
+    if not isBank then RefreshNew() end
     if p.reverse then local r = {} for i = #list, 1, -1 do r[#r + 1] = list[i] end list = r end
     local i, free, total, keptEmpty = 0, 0, 0, false
     for bi, bag in ipairs(list) do
@@ -244,7 +294,16 @@ local function Place(w)
     elseif pos and pos.x then
         w:SetPoint("CENTER", UIParent, "CENTER", pos.x, pos.y)      -- 0.2 position
     elseif w == bankWin then
-        w:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 60, -120)
+        -- not moved yet: beside the bags, on the side with more room
+        local l, r = win and win:GetLeft(), win and win:GetRight()
+        local sw = UIParent:GetWidth() / (win and win:GetScale() or 1)
+        if l and r and (sw - r) > l then
+            w:SetPoint("BOTTOMLEFT", win, "BOTTOMRIGHT", 12, 0)
+        elseif l then
+            w:SetPoint("BOTTOMRIGHT", win, "BOTTOMLEFT", -12, 0)
+        else
+            w:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 60, -120)
+        end
     else
         w:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -60, 110)
     end
@@ -372,8 +431,9 @@ local function BankOpened()
     for _, bag in ipairs(bankWin.bags()) do
         for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do MakeSlot(bankWin, bag, slot) end
     end
-    bankWin:Show()
     ns.ShowBags()
+    Place(bankWin)
+    bankWin:Show()
 end
 local function BankClosed()
     if bankWin then bankWin:Hide() end
@@ -419,6 +479,10 @@ ns.Module("bags", function()
     for _, bag in ipairs(BagList()) do
         for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do MakeSlot(win, bag, slot) end
     end
+    -- 0.3.1: the bank now opens beside the bags until you move it (forget a 0.3.0 position)
+    if P().bankPosV ~= 2 then P().bankPos = nil; P().bankPosV = 2 end
+    -- the bags' contents may not be known at login yet: the "new" baseline is taken a little later
+    if C_Timer and C_Timer.After then C_Timer.After(5, function() ns.TakeBaseline() end) else ns.TakeBaseline() end
     if P().enabled then TakeOver() end
     local function Dirty()
         if win:IsShown() then ns.Safe("layout", Layout, win) end
