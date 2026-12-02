@@ -1,0 +1,10 @@
+{ "addon": "FreeBags", "name": "Free Bags", "prefix": "fbags", "slides": [
+  { "text": "Every bag in one compact window, in the Free suite's look.",
+    "bullets": ["**Search** by name or type", "Quality borders and item level", "Free slots, money and **Sort**"],
+    "shots": [ { "id": "hero", "what": "The bag window, full of items", "tag": "All bags, one window" } ] },
+  { "title": "Find it now", "text": "Type in the search box: everything else fades out.",
+    "bullets": ["Names and types: `cloth`, `potion`, `mail`", "Grey items dimmed"],
+    "shots": [ { "id": "search", "what": "The bag window with a search typed (e.g. \"cloth\")", "tag": "Search" } ] },
+  { "title": "As you like it", "text": "Columns, slot size, spacing and scale.",
+    "bullets": ["Items work as in the game's bags: each slot is the game's own button", "Forever's keyring keeps its own window"],
+    "shots": [ { "id": "options", "what": "The Free Bags options page" } ] } ] }

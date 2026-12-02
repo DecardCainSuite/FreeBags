@@ -10,7 +10,11 @@
 
 ## Gallery (title — description)
 
-(to make from in-game screenshots)
+1. `images/fbags_1.png` — **Free Bags** — Every bag in one compact window, in the Free suite's look.
+2. `images/fbags_2.png` — **Find it now** — Type in the search box: everything else fades out.
+3. `images/fbags_3.png` — **As you like it** — Columns, slot size, spacing and scale.
+
+The slides have dashed frames waiting for screenshots: see `curseforge/shots/README.md`, then run `python3 curseforge/build_gallery.py` from the repo root.
 
 ---
 
