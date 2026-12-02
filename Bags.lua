@@ -39,6 +39,13 @@ function ns.MoneyText(c)
     return string.format("|cffffd25a%dg|r |cffc7c7cf%ds|r |cffeda55f%dc|r", math.floor(c / 10000), math.floor(c / 100) % 100, c % 100)
 end
 
+-- new item? (setting on, slot filled, game says new; any error = not new)
+function ns.IsNew(P, info, bag, slot)
+    if not (P.newGlow and info and C_NewItems and C_NewItems.IsNewItem) then return false end
+    local ok, new = pcall(C_NewItems.IsNewItem, bag, slot)
+    return ok and new == true
+end
+
 -- ------------------------------------------------------------ slots
 local function Parent(bag)
     if parents[bag] then return parents[bag] end
@@ -60,6 +67,16 @@ local function MakeSlot(bag, slot)
     btn.fbLevel = btn:CreateFontString(nil, "OVERLAY"); UI.SetFont(btn.fbLevel, 11, "OUTLINE")
     btn.fbLevel:SetPoint("TOPLEFT", 2, -2)
     btn.fbEmpty = btn:CreateTexture(nil, "BACKGROUND", nil, -1); btn.fbEmpty:SetAllPoints(); btn.fbEmpty:SetColorTexture(1, 1, 1, 0.05)
+    -- new item: our own soft glow (the template's NewItemTexture is not on every client), cleared on hover
+    btn.fbNew = btn:CreateTexture(nil, "OVERLAY", nil, 2); btn.fbNew:SetAllPoints()
+    btn.fbNew:SetTexture("Interface\\Buttons\\UI-ActionButton-Border"); btn.fbNew:SetBlendMode("ADD")
+    btn.fbNew:SetTexCoord(0.2, 0.8, 0.2, 0.8); btn.fbNew:SetVertexColor(1, 0.8, 0.3, 0.9); btn.fbNew:Hide()
+    btn:HookScript("OnEnter", function(self)
+        if self.fbNew:IsShown() then
+            self.fbNew:Hide()
+            if C_NewItems and C_NewItems.RemoveNewItem then C_NewItems.RemoveNewItem(self.fbBag, self.fbSlot) end
+        end
+    end)
     slots[key] = btn
     return btn
 end
@@ -74,6 +91,7 @@ local function Fill(btn, P)
     local q = info and info.quality
     if SetItemButtonQuality then SetItemButtonQuality(btn, (P.qualityBorders and q and q >= 2) and q or nil, info and info.hyperlink) end
     btn.fbEmpty:SetShown(not info)
+    btn.fbNew:SetShown(ns.IsNew(P, info, bag, slot))
     -- cooldown
     if btn.Cooldown and C_Container.GetContainerItemCooldown and CooldownFrame_Set then
         local start, dur, enable = C_Container.GetContainerItemCooldown(bag, slot)

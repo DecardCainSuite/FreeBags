@@ -32,3 +32,12 @@ eq("free text", FreeBagsFrame.free._text, "14 / 16 free")
 eq("no runtime error", #(FreeBagsDB.errors or {}), 0)
 for _, e in ipairs(FreeBagsDB.errors or {}) do io.write("  error: " .. e.where .. ": " .. e.msg .. "\n") end
 io.write(string.format("%d passed, %d failed\n", pass, fail))
+pass, fail = 0, 0
+C_NewItems = { IsNewItem = function(b, s) return b == 0 and s == 1 end }
+eq("new on", ns.IsNew({ newGlow = true }, {}, 0, 1), true)
+eq("new other slot", ns.IsNew({ newGlow = true }, {}, 0, 2), false)
+eq("new off", ns.IsNew({ newGlow = false }, {}, 0, 1), false)
+eq("new empty", ns.IsNew({ newGlow = true }, nil, 0, 1), false)
+C_NewItems = { IsNewItem = function() error("x") end }
+eq("new error", ns.IsNew({ newGlow = true }, {}, 0, 1), false)
+io.write(string.format("0.2: %d passed, %d failed\n", pass, fail))

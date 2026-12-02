@@ -26,7 +26,8 @@ local function Build()
     kit:SwitchRow(p, "Quality borders (green and better)", RX, kit:Y(1), COLW, Get("qualityBorders"), Set("qualityBorders"))
     kit:SwitchRow(p, "Item level on equipment", RX, kit:Y(2), COLW, Get("itemLevel"), Set("itemLevel"))
     kit:SwitchRow(p, "Grey items dimmed", RX, kit:Y(3), COLW, Get("junkDim"), Set("junkDim"))
-    kit:Hint(p, "Drag the window by its title. The search box matches item names and types (\"cloth\", \"potion\"). Forever's keyring keeps the game's own window.", RX, kit:Y(4) + 4, COLW)
+    kit:SwitchRow(p, "Glow on new items", RX, kit:Y(4), COLW, Get("newGlow"), Set("newGlow"))
+    kit:Hint(p, "Drag the window by its title. The search box matches item names and types (\"cloth\", \"potion\"). New items glow until you hover them. Forever's keyring keeps the game's own window.", RX, kit:Y(5) + 4, COLW)
 
     local pp = pages.profiles
     local PM = function() return ns.profiles end

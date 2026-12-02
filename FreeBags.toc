@@ -3,7 +3,7 @@
 ## Notes: All your bags in one compact window: search, quality borders, item level, free slots, money, sort. /fbags
 ## Category: Inventory
 ## Author: DecardCain
-## Version: 0.1.0
+## Version: 0.2.0
 ## IconTexture: Interface\AddOns\FreeBags\Media\icon
 ## OptionalDeps: FreeHub, LibSharedMedia-3.0, SharedMediaAdditionalFonts
 ## SavedVariables: FreeBagsDB

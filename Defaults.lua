@@ -11,5 +11,6 @@ ns.DEFAULTS = {
     qualityBorders = true,   -- border in the item's quality colour (green and better)
     itemLevel = true,        -- item level on equipment
     junkDim = true,          -- grey items dimmed
+    newGlow = true,          -- glow on items you just got, until you hover them
     pos = nil,               -- { x, y } centre offset; nil = bottom right
 }

@@ -1,3 +1,7 @@
+## Free Bags 0.2.0
+
+- **New items glow** until you hover them, so the loot you just picked up is easy to find (can be turned off).
+
 ## Free Bags 0.1.0
 
 First version.
