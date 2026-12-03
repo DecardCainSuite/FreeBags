@@ -1,5 +1,6 @@
 ## Free Bags 0.3.0
 
+- Profiles: a character whose realm the game never gives (seen on this server) keeps its own profile; the Free UI layout could land on a profile shared by such characters.
 - Free UI can place the bags and the bank in one go.
 - New-item glow: Free Bags now tracks it itself (more of an item than at login, until you hover it): after a /reload items no longer all look new, and sorting does not light them up.
 - The game's own new-item and shop glows are kept off the slots.

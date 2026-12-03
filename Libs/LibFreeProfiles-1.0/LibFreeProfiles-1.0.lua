@@ -5,7 +5,9 @@
      - a profile can be exported as one line of text and imported on another account
      Import never runs code: the text is read by a small parser that only knows tables, strings, numbers and booleans.
 ]]
-local MAJOR, MINOR = "LibFreeProfiles-1.0", 3   -- 3: no key while the realm is still unknown; adopts "Name - " keys
+local MAJOR, MINOR = "LibFreeProfiles-1.0", 4   -- 3: no key while the realm is still unknown; adopts "Name - " keys
+-- 4: a realm that stays unknown the whole session (seen on WoW Forever) no longer sends the character to a shared "?"
+--    key: it keeps "Name - " until the realm is known
 local lib = LibStub and LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -201,6 +203,7 @@ function lib:New(addonId, store, onSwitch, prepare, defaultName, opts)
                              perCharacter = type(opts) == "table" and opts.perCharacter and true or false }, Manager)
     store.profiles = store.profiles or {}
     store.profileKeys = store.profileKeys or {}
+    store.profileKeys["?"] = nil   -- left by version 3 when the realm never came: shared by every such character
     if m.perCharacter then m:EnsureCharacter() end
     return m
 end
@@ -212,13 +215,17 @@ function Manager:EnsureCharacter()
     store.profiles = store.profiles or {}
     store.profileKeys = store.profileKeys or {}
     local key = lib.CharKey()
-    if not key then return nil end
+    if not key then
+        -- realm still unknown: the key Key() gives (a saved key with a real realm, or "Name - ")
+        key = self:Key()
+        if key == "?" then return nil end
+    end
     local cur = store.profileKeys[key]
     if cur and store.profiles[cur] then return cur end
     -- version 2 could save this character under "Name - " (empty realm): take that profile over
     local short = (UnitName and UnitName("player") or "?") .. " - "
     local old = store.profileKeys[short]
-    if old and store.profiles[old] then
+    if key ~= short and old and store.profiles[old] then
         store.profileKeys[key] = old
         store.profileKeys[short] = nil
         return old
@@ -242,7 +249,8 @@ function Manager:EnsureCharacter()
 end
 
 -- While the realm is still unknown, the character's key is the one already saved with its name and a real realm
--- (only if there is exactly one), so nothing falls back to the default profile for a moment.
+-- (only if there is exactly one), so nothing falls back to the default profile for a moment; otherwise "Name - ",
+-- taken over by the full key once the realm is known (EnsureCharacter).
 function Manager:Key()
     local key = lib.CharKey()
     if key then return key end
@@ -251,11 +259,11 @@ function Manager:Key()
     local found
     for k in pairs(self.store.profileKeys or {}) do
         if k:sub(1, #name + 3) == name .. " - " and #k > #name + 3 then
-            if found then return "?" end   -- same name on two realms: wait for the realm
+            if found then return name .. " - " end   -- same name on two realms: the realm-less key meanwhile
             found = k
         end
     end
-    return found or "?"
+    return found or (name .. " - ")
 end
 function Manager:Current()
     if self.perCharacter then self:EnsureCharacter() end
