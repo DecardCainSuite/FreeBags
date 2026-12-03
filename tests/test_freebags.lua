@@ -73,3 +73,13 @@ new = ns.NewCounts({ [1] = 2 }, base)
 eq("fewer lowers base", base[1], 2); eq("gone -> 0", base[2], 0)
 eq("bank pos reset", ns.P().bankPosV, 2)
 io.write(string.format("0.3.1: %d passed, %d failed\n", pass, fail))
+
+-- 0.3.1 Free UI layout
+pass, fail = 0, 0
+local LFL = LibStub("LibFreeLayout-1.0")
+local done = LFL:ApplyLayout({ ["BG:bags"] = { point = "BOTTOMRIGHT", x = -4, y = 239, w = 520, h = 330 },
+                               ["BG:bank"] = { point = "BOTTOMLEFT", x = 4, y = 239, w = 520, h = 330 } })
+eq("applier", done[1], "FreeBags")
+eq("bags", ns.P().pos.corner .. ns.P().pos.y, "BOTTOMRIGHT239")
+eq("bank", ns.P().bankPos.corner .. ns.P().bankPos.x, "BOTTOMLEFT4")
+io.write(string.format("layout: %d passed, %d failed\n", pass, fail))

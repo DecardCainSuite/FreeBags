@@ -498,3 +498,17 @@ ns.Module("bags", function()
     ns.On("PLAYER_REGEN_ENABLED", function() if pendingCombat then pendingCombat = false; Dirty() end end)
     ns.OnSetting(function() Place(win); Place(bankWin); Dirty() end)
 end)
+
+-- Free UI layout: bags above the bottom-right corner, bank above the chat (keys BG:bags, BG:bank), profile "Free UI"
+local LFL = LibStub("LibFreeLayout-1.0", true)
+if LFL and LFL.RegisterApplier then
+    LFL:RegisterApplier(ADDON, function(layout)
+        local b, k = layout["BG:bags"], layout["BG:bank"]
+        if not (b or k) then return end
+        if ns.profiles then ns.profiles:Set("Free UI", ns.profiles:Current()) end
+        local p = P()
+        if b then p.anchor = b.point; p.pos = { corner = b.point, x = b.x, y = b.y } end
+        if k then p.bankPos = { corner = k.point, x = k.x, y = k.y }; p.bankPosV = 2 end
+        ns.Changed()
+    end)
+end
