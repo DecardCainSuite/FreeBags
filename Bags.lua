@@ -70,6 +70,24 @@ function ns.NextRowStart(i, cols)
     if i % cols == 0 then return i end
     return i + (cols - i % cols)
 end
+-- pure (0.3.1): the groups of slots of the bag window, in order. normal = list of bag IDs (backpack, bags, maybe
+-- the reagent bag); reagent = the reagent bag's ID (or nil); split = the reagent bag apart; keyring = keyring ID shown
+-- (or nil). Returns { { bags = {...}, label = nil | "Reagents" | "Keyring", key = "main" | "reagent" | "keyring" } }
+function ns.Sections(normal, reagent, split, keyring)
+    local main, out = {}, {}
+    for _, b in ipairs(normal) do if not (split and b == reagent) then main[#main + 1] = b end end
+    out[1] = { bags = main, key = "main" }
+    if split and reagent then
+        local has = false
+        for _, b in ipairs(normal) do if b == reagent then has = true end end
+        if has then out[#out + 1] = { bags = { reagent }, label = "Reagents", key = "reagent" } end
+    end
+    if keyring then out[#out + 1] = { bags = { keyring }, label = "Keyring", key = "keyring" } end
+    return out
+end
+-- height of the band between two groups (label + line)
+ns.SECTION_GAP = 20
+
 function ns.MoneyText(c)
     c = math.floor(c or 0)
     return string.format("|cffffd25a%dg|r |cffc7c7cf%ds|r |cffeda55f%dc|r", math.floor(c / 10000), math.floor(c / 100) % 100, c % 100)
@@ -252,7 +270,44 @@ local function Layout(w)
     if not isBank then RefreshNew() end
     if p.reverse then local r = {} for i = #list, 1, -1 do r[#r + 1] = list[i] end list = r end
     local i, free, total, keptEmpty = 0, 0, 0, false
-    for bi, bag in ipairs(list) do
+    -- 0.3.1: groups (bags, reagent bag apart, keyring) with a labelled line between them
+    local KR = Enum and Enum.BagIndex and Enum.BagIndex.Keyring
+    local RB = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
+    local sections
+    if isBank then sections = { { bags = list, key = "main" } }
+    else
+        local kr = (p.showKeyring and KR and (C_Container.GetContainerNumSlots(KR) or 0) > 0) and KR or nil
+        sections = ns.Sections(list, RB, p.splitReagent ~= false, kr)
+    end
+    local extra = 0
+    w.seps = w.seps or {}
+    for _, sp in ipairs(w.seps) do sp.line:Hide(); sp.label:Hide() end
+    local nsep = 0
+    for si, sec in ipairs(sections) do
+    if si > 1 then
+        -- a new row, then a band with the group's name and a thin line
+        i = ns.NextRowStart(i, cols)
+        local rowsBefore = i / cols
+        local y0 = -(rowsBefore * (size + gap) + extra)
+        nsep = nsep + 1
+        local sp = w.seps[nsep]
+        if not sp then
+            sp = { label = w.grid:CreateFontString(nil, "OVERLAY"), line = w.grid:CreateTexture(nil, "ARTWORK") }
+            UI.SetFont(sp.label, 11); sp.label:SetTextColor(unpack(C.muted))
+            sp.line:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.35); sp.line:SetHeight(1)
+            w.seps[nsep] = sp
+        end
+        sp.label:ClearAllPoints(); sp.label:SetPoint("TOPLEFT", w.grid, "TOPLEFT", 0, y0 - 2)
+        sp.label:SetText(sec.label or "")
+        sp.line:ClearAllPoints()
+        local lw = (sp.label.GetStringWidth and sp.label:GetStringWidth()) or 50
+        sp.line:SetPoint("TOPLEFT", w.grid, "TOPLEFT", math.floor(lw + 0.5) + 6, y0 - 8)
+        sp.line:SetPoint("TOPRIGHT", w.grid, "TOPRIGHT", 0, y0 - 8)
+        sp.label:Show(); sp.line:Show()
+        extra = extra + ns.SECTION_GAP
+        keptEmpty = false
+    end
+    for bi, bag in ipairs(sec.bags) do
         local n = C_Container.GetContainerNumSlots(bag) or 0
         if p.splitBags and bi > 1 and n > 0 then i = ns.NextRowStart(i, cols) end
         local from, to, step = 1, n, 1
@@ -260,10 +315,10 @@ local function Layout(w)
         for slot = from, to, step do
             local btn = slots[bag * 100 + slot] or MakeSlot(w, bag, slot)
             if not btn then pendingCombat = true else
-                total = total + 1
+                if sec.key ~= "keyring" then total = total + 1 end
                 StyleSlot(btn)
                 local filled = Fill(btn, p)
-                if not filled then free = free + 1 end
+                if not filled and sec.key ~= "keyring" then free = free + 1 end
                 local show = filled or not p.hideEmpty or not keptEmpty
                 if not filled and p.hideEmpty then keptEmpty = true end
                 if show then
@@ -271,7 +326,7 @@ local function Layout(w)
                     btn:SetSize(size, size)
                     btn:ClearAllPoints()
                     local x, y = ns.SlotXY(i, cols, size, gap)
-                    btn:SetPoint("TOPLEFT", w.grid, "TOPLEFT", x, y)
+                    btn:SetPoint("TOPLEFT", w.grid, "TOPLEFT", x, y - extra)
                     btn:Show()
                 else btn:Hide() end
             end
@@ -279,14 +334,34 @@ local function Layout(w)
         -- slots beyond a smaller bag
         for slot = n + 1, 98 do local b = slots[bag * 100 + slot]; if b then b:Hide() else break end end
     end
+    end   -- sections
+    -- the keyring's slots when it is not shown
+    if not isBank and KR and not p.showKeyring then
+        for slot = 1, 98 do local b = slots[KR * 100 + slot]; if b then b:Hide() else break end end
+    end
     local rowsN = math.max(1, math.ceil(i / cols))
     local usedCols = math.min(cols, math.max(i, 1))
     if not p.hideEmpty then usedCols = cols end
     local head = (p.showTitle ~= false or isBank) and 38 or (pad + 28)
+    -- 0.3.1: the bag slots in a band under the header
+    if w.bagBar then
+        local shown = not isBank and p.showBagBar ~= false
+        w.bagBar:SetShown(shown)
+        if shown then
+            w.bagBar:ClearAllPoints(); w.bagBar:SetPoint("TOPLEFT", pad, -head); w.bagBar:SetPoint("RIGHT", w, "RIGHT", -pad, 0)
+            ns.UpdateBagBar(w.bagBar)
+            head = head + w.bagBar:GetHeight() + 6
+        end
+    end
     local foot = (p.showFree ~= false or p.showMoney ~= false) and 40 or pad
     w.grid:ClearAllPoints(); w.grid:SetPoint("TOPLEFT", pad, -head)
-    w.grid:SetSize(usedCols * (size + gap) - gap, rowsN * (size + gap) - gap)
-    w:SetSize(math.max(w.grid:GetWidth() + 2 * pad, 300), w.grid:GetHeight() + head + foot)
+    w.grid:SetSize(usedCols * (size + gap) - gap, rowsN * (size + gap) - gap + extra)
+    -- w:SetSize(math.max(w.grid:GetWidth() + 2 * pad, 300), w.grid:GetHeight() + head + foot)   -- 0.3.0
+    local minW = isBank and 300 or 420          -- 0.3.1: room for the header's buttons
+    w:SetSize(math.max(w.grid:GetWidth() + 2 * pad, minW), w.grid:GetHeight() + head + foot)
+    -- the search box takes what the buttons leave
+    if w.search and w.rightW then w.search:SetWidth(math.max(80, math.min(220, w:GetWidth() - 64 - w.rightW - 10))) end
+    if w.toggles then for _, t in ipairs(w.toggles) do t:Paint() end end
     w.bg:SetColorTexture(C.bg[1], C.bg[2], C.bg[3], tonumber(p.bgAlpha) or 0.97)
     w.free:SetText(free .. " / " .. total .. " free"); w.free:SetShown(p.showFree ~= false)
     w.money:SetText(ns.MoneyText(GetMoney())); w.money:SetShown(p.showMoney ~= false and not isBank)
@@ -298,6 +373,18 @@ local function Layout(w)
         else w.junkB:SetPoint("TOPRIGHT", -34, -6) end
         w.junkB:SetShown(p.showJunk ~= false)
         w.junkB.icon:SetAlpha(ns.AtMerchant() and 1 or 0.45)
+    end
+    -- 0.3.1: the three toggles left of the others, with a small gap
+    if w.toggles then
+        local anchor = (w.junkB and w.junkB:IsShown() and w.junkB) or (w.sortB:IsShown() and w.sortB) or nil
+        local prev
+        for _, t in ipairs(w.toggles) do
+            t:ClearAllPoints()
+            if prev then t:SetPoint("RIGHT", prev, "LEFT", -4, 0)
+            elseif anchor then t:SetPoint("RIGHT", anchor, "LEFT", -10, 0)
+            else t:SetPoint("TOPRIGHT", -34, -6) end
+            prev = t
+        end
     end
     w:SetScale(tonumber(p.scale) or 1)
 end
@@ -360,6 +447,120 @@ local function IconButton(parent, icon, title, lines)
     return b
 end
 
+-- 0.3.1: an icon button that switches a setting on / off (lit in orange when on)
+local function ToggleButton(parent, icon, title, key, onText, offText)
+    local b = IconButton(parent, icon, title, function()
+        return { P()[key] and onText or offText, "Click to " .. (P()[key] and "hide." or "show.") }
+    end)
+    function b:Paint()
+        local on = P()[key] and true or false
+        self.icon:SetVertexColor(unpack(on and C.accent or C.muted))
+    end
+    b:HookScript("OnLeave", function(self) self:Paint() end)
+    b:SetScript("OnClick", function(self)
+        P()[key] = not P()[key]
+        self:Paint()
+        if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then self:GetScript("OnEnter")(self) end
+        ns.LayoutBags()
+    end)
+    return b
+end
+
+-- ------------------------------------------------------------ 0.3.1: the bag slots band
+-- backpack, the 4 bags and the reagent bag, as in the game's bag bar (Free Data Bars hides that one): the bag's
+-- icon, its free slots; hover = its slots stand out in the window and its tooltip; drag a bag in or out.
+local function InvID(bag)
+    if bag == 0 then return nil end
+    if C_Container.ContainerIDToInventoryID then
+        local ok, v = pcall(C_Container.ContainerIDToInventoryID, bag)
+        if ok and v then return v end
+    end
+    if ContainerIDToInventoryID then local ok, v = pcall(ContainerIDToInventoryID, bag); if ok and v then return v end end
+end
+local EMPTY_BAG = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag"
+local BACKPACK = "Interface\\Buttons\\Button-Backpack-Up"
+local function BagFree(bag)
+    local n = C_Container.GetContainerNumSlots(bag) or 0
+    local f = 0
+    if n > 0 and C_Container.GetContainerNumFreeSlots then f = C_Container.GetContainerNumFreeSlots(bag) or 0
+    else for slot = 1, n do if not C_Container.GetContainerItemInfo(bag, slot) then f = f + 1 end end end
+    return f, n
+end
+local function SpotBag(bag)
+    for _, btn in pairs(slots) do
+        if btn:IsShown() and not btn.fbBank then btn:SetAlpha(btn.fbBag == bag and 1 or 0.2) end
+    end
+end
+local function PutIn(bag)
+    if not CursorHasItem or not CursorHasItem() then return false end
+    if bag == 0 then if PutItemInBackpack then PutItemInBackpack() end
+    else local inv = InvID(bag); if inv and PutItemInBag then PutItemInBag(inv) end end
+    return true
+end
+local function BagSlot(bar, bag)
+    local b = CreateFrame("Button", nil, bar)
+    b:SetSize(28, 28)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp"); b:RegisterForDrag("LeftButton")
+    local bd = b:CreateTexture(nil, "BACKGROUND"); bd:SetAllPoints(); bd:SetColorTexture(0, 0, 0, 1)
+    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetPoint("TOPLEFT", 1, -1); b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.count = b:CreateFontString(nil, "OVERLAY"); UI.SetFont(b.count, 10, "OUTLINE"); b.count:SetPoint("BOTTOMRIGHT", -1, 2)
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 1, 1, 0.15)
+    b.bag = bag
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        local inv = InvID(bag)
+        if inv and GetInventoryItemTexture and GetInventoryItemTexture("player", inv) then GameTooltip:SetInventoryItem("player", inv)
+        else GameTooltip:AddLine(bag == 0 and "Backpack" or (self.reagent and "Reagent bag slot" or "Empty bag slot"), 1, 0.54, 0.24) end
+        local f, n = BagFree(bag)
+        if n > 0 then GameTooltip:AddLine(string.format("%d / %d free", f, n), 0.8, 0.8, 0.8) end
+        if bag ~= 0 then GameTooltip:AddLine("Drag a bag here to equip it; drag it out to take it off.", 0.5, 0.52, 0.56, true) end
+        GameTooltip:Show()
+        SpotBag(bag)
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide(); ns.LayoutBags() end)
+    b:SetScript("OnReceiveDrag", function() PutIn(bag) end)
+    b:SetScript("OnClick", function()
+        if PutIn(bag) then return end
+        local inv = InvID(bag)
+        if inv and PickupBagFromSlot and GetInventoryItemTexture("player", inv) then PickupBagFromSlot(inv) end
+    end)
+    b:SetScript("OnDragStart", function()
+        local inv = InvID(bag)
+        if inv and PickupBagFromSlot and GetInventoryItemTexture("player", inv) then PickupBagFromSlot(inv) end
+    end)
+    return b
+end
+local function BuildBagBar(w)
+    local bar = CreateFrame("Frame", nil, w)
+    bar:SetHeight(36)
+    local bg = bar:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(unpack(C.panel))
+    bar.slots = {}
+    local RB = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
+    for _, bag in ipairs(BagList()) do
+        local s = BagSlot(bar, bag)
+        s.reagent = (bag == RB)
+        bar.slots[#bar.slots + 1] = s
+    end
+    return bar
+end
+function ns.UpdateBagBar(bar)
+    local x = 4
+    local RB = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
+    for _, s in ipairs(bar.slots) do
+        if s.reagent then x = x + 10 end                 -- the reagent bag a little apart
+        s:ClearAllPoints(); s:SetPoint("LEFT", bar, "LEFT", x, 0)
+        x = x + 32
+        local tex
+        if s.bag == 0 then tex = BACKPACK
+        else local inv = InvID(s.bag); tex = inv and GetInventoryItemTexture and GetInventoryItemTexture("player", inv) end
+        s.icon:SetTexture(tex or EMPTY_BAG)
+        s.icon:SetDesaturated(not tex)
+        local f, n = BagFree(s.bag)
+        s.count:SetText(n > 0 and f or "")
+    end
+end
+
 local function SmallButton(parent, text, w)
     local b = CreateFrame("Button", nil, parent); b:SetSize(w, 22)
     local bg = b:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(unpack(C.control))
@@ -409,6 +610,13 @@ local function Build(name, titleText, bags, onClose, onSort, onJunk)
         end)
         w.junkB:SetPoint("RIGHT", w.sortB, "LEFT", -4, 0)
         w.junkB:SetScript("OnClick", function() onJunk() end)
+        -- 0.3.1 (only the bags window): bag slots band, reagent bag apart, keyring
+        local kr = ToggleButton(w, "keyring", "Keyring", "showKeyring", "The keyring is shown under the bags.", "The keyring is hidden.")
+        local rg = ToggleButton(w, "reagents", "Reagent bag apart", "splitReagent", "The reagent bag has its own group of slots.", "The reagent bag's slots follow the others.")
+        local bb = ToggleButton(w, "bags", "Bag slots", "showBagBar", "Your bags are shown under the title: hover one to see its slots.", "The bag slots are hidden.")
+        w.toggles = { kr, rg, bb }
+        w.rightW = 6 + 22 + 6 + 22 + 4 + 22 + 10 + 3 * 26
+        w.bagBar = BuildBagBar(w)
     end
     w.sortB:SetScript("OnClick", function()
         if InCombatLockdown() then ns.Print("not during a fight.") return end
@@ -465,6 +673,7 @@ local function TakeOver()
     hooksecurefunc("ToggleAllBags", function() ns.ToggleBags(); ParkBlizzard() end)
     hooksecurefunc("ToggleBackpack", function() ns.ToggleBags(); ParkBlizzard() end)
     hooksecurefunc("ToggleBag", function(id)
+        if KEYRING and id == KEYRING and P().showKeyring then ns.ToggleBags(); ParkBlizzard(); return end
         if KEYRING and id == KEYRING then
             local f = ContainerFrameUtil_GetShownFrameForID and ContainerFrameUtil_GetShownFrameForID(KEYRING)
             if f then f:SetParent(ContainerFrameContainer or UIParent) end
@@ -572,6 +781,8 @@ ns.Module("bags", function()
     for _, bag in ipairs(BagList()) do
         for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do MakeSlot(win, bag, slot) end
     end
+    local KR = Enum and Enum.BagIndex and Enum.BagIndex.Keyring
+    if KR then for slot = 1, (C_Container.GetContainerNumSlots(KR) or 0) do MakeSlot(win, KR, slot) end end
     -- 0.3.1: the bank now opens beside the bags until you move it (forget a 0.3.0 position)
     if P().bankPosV ~= 2 then P().bankPos = nil; P().bankPosV = 2 end
     -- the bags' contents may not be known at login yet: the "new" baseline is taken a little later

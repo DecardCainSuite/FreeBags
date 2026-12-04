@@ -126,3 +126,39 @@ do
     for _, e in ipairs(FreeBagsDB.errors or {}) do io.write("  error: " .. e.where .. ": " .. e.msg .. "\n") end
     io.write(string.format("0.3.1b: %d passed, %d failed\n", pass, fail))
 end
+
+-- 0.3.1c: groups (reagent bag apart, keyring), bag slots band, toggles
+do
+    pass, fail = 0, 0
+    local s = ns.Sections({ 0, 1, 2, 3, 4, 5 }, 5, true, -2)
+    eq("sections count", #s, 3)
+    eq("main without reagent", #s[1].bags, 5)
+    eq("reagent group", s[2].key .. s[2].bags[1], "reagent5")
+    eq("keyring group", s[3].key, "keyring")
+    s = ns.Sections({ 0, 1, 2, 3, 4, 5 }, 5, false, nil)
+    eq("no split", #s .. "/" .. #s[1].bags, "1/6")
+    s = ns.Sections({ 0, 1, 2, 3, 4 }, nil, true, nil)
+    eq("no reagent bag on this client", #s, 1)
+    -- a client with a reagent bag and a keyring
+    Enum.BagIndex.ReagentBag = 5
+    local slotsOf = { [0] = 16, [5] = 4, [-2] = 6 }
+    C_Container.GetContainerNumSlots = function(b) return slotsOf[b] or 0 end
+    C_Container.GetContainerNumFreeSlots = function(b) return slotsOf[b] or 0 end
+    C_Container.ContainerIDToInventoryID = function(b) return 19 + b end
+    GetInventoryItemTexture = function() return nil end
+    BAGS[5] = {}; BAGS[-2] = {}
+    local p = ns.P()
+    eq("defaults", tostring(p.showBagBar) .. tostring(p.splitReagent) .. tostring(p.showKeyring), "truetruefalse")
+    p.showKeyring = true
+    ns.LayoutBags()
+    eq("bag band shown", FreeBagsFrame.bagBar._shown, true)
+    eq("toggles", #FreeBagsFrame.toggles, 3)
+    eq("separators", FreeBagsFrame.seps and #FreeBagsFrame.seps, 2)
+    eq("free counts no keyring", FreeBagsFrame.free._text, "18 / 20 free")
+    FreeBagsFrame.toggles[3]:GetScript("OnClick")(FreeBagsFrame.toggles[3])   -- bag slots off
+    eq("bag band hidden", FreeBagsFrame.bagBar._shown, false)
+    eq("setting off", p.showBagBar, false)
+    eq("no error", #(FreeBagsDB.errors or {}), 0)
+    for _, e in ipairs(FreeBagsDB.errors or {}) do io.write("  error: " .. e.where .. ": " .. e.msg .. "\n") end
+    io.write(string.format("0.3.1c: %d passed, %d failed\n", pass, fail))
+end
