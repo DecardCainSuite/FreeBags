@@ -2,6 +2,17 @@
 
 Newest first. Each release's notes come from `CHANGELOG.md` at the time it was published.
 
+## Free Bags 0.3.1
+
+- **Bag slots** in a band under the title: backpack, bags and reagent bag with their free slots; hover one and its slots stand out; drag a bag in or out to equip it.
+- **Reagent bag apart**: its slots get a group of their own, with a labelled line.
+- **Keyring** shown under the bags (its key binding then opens Free Bags), or hidden (the game's keyring window as before).
+- Three icon buttons at the top of the bags switch these on and off (bag, flask, key); the same switches are in Slots › Groups.
+- Fix: clicking "Bags" on Free Data Bars (or the bag key) could open and close the window in the same click, so nothing showed.
+- Fix: the item level showed on every item (hearthstone, food, reagents...); it now shows on weapons and armour only.
+- The Sort button is now an icon, with a tooltip.
+- **New**: a "Sell grey items" button (coin icon) beside it: at a vendor, sells every grey item in a few passes and says what they earned. Can be hidden (Window › Header).
+
 ## Free Bags 0.3.0
 
 - **Options window**: a side list (window, slots, items, bank, vendor, profiles), one column, every control aligned.
