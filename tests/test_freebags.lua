@@ -152,7 +152,7 @@ do
     p.showKeyring = true
     ns.LayoutBags()
     eq("bag band shown", FreeBagsFrame.bagBar._shown, true)
-    eq("toggles", #FreeBagsFrame.toggles, 3)
+    eq("toggles", #FreeBagsFrame.toggles, 4)
     eq("separators", FreeBagsFrame.seps and #FreeBagsFrame.seps, 2)
     eq("free counts no keyring", FreeBagsFrame.free._text, "18 / 20 free")
     FreeBagsFrame.toggles[3]:GetScript("OnClick")(FreeBagsFrame.toggles[3])   -- bag slots off
@@ -161,4 +161,25 @@ do
     eq("no error", #(FreeBagsDB.errors or {}), 0)
     for _, e in ipairs(FreeBagsDB.errors or {}) do io.write("  error: " .. e.where .. ": " .. e.msg .. "\n") end
     io.write(string.format("0.3.1c: %d passed, %d failed\n", pass, fail))
+end
+-- 0.4.0: categories
+do
+    pass, fail = 0, 0
+    eq("cat junk", ns.Category(0, 4, false, false), "junk")
+    eq("cat new first", ns.Category(0, 4, false, true), "new")
+    eq("cat quest", ns.Category(1, 15, true, false), "quest")
+    eq("cat equip", ns.Category(2, 2, false, false), "equip")
+    eq("cat consumable", ns.Category(1, 0, false, false), "consum")
+    eq("cat trade", ns.Category(1, 7, false, false), "trade")
+    eq("cat other", ns.Category(1, 15, false, false), "other")
+    eq("order quality", ns.CategoryLess({ q = 3, order = 2 }, { q = 1, order = 1 }), true)
+    local p = ns.P()
+    p.categories = true
+    ns.LayoutBags()
+    eq("categories laid out", #(FreeBagsDB.errors or {}), 0)
+    for _, e in ipairs(FreeBagsDB.errors or {}) do io.write("  error: " .. e.where .. ": " .. e.msg .. "\n") end
+    eq("free still counted", FreeBagsFrame.free._text ~= nil, true)
+    p.categories = false
+    ns.LayoutBags()
+    io.write(string.format("0.4.0: %d passed, %d failed\n", pass, fail))
 end

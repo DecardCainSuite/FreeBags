@@ -87,6 +87,32 @@ function ns.Sections(normal, reagent, split, keyring)
 end
 -- height of the band between two groups (label + line)
 ns.SECTION_GAP = 20
+-- 0.4.0: categories (as Baganator / AdiBags): the bags' items in labelled groups, in this order, empty slots last.
+-- Item classes (Enum.ItemClass): 0 consumable, 1 container, 2 weapon, 4 armor, 5 reagent, 6 projectile, 7 trade goods,
+-- 9 recipe, 11 quiver, 12 quest, 13 key, 15 miscellaneous.
+ns.CATEGORIES = {
+    { key = "new", label = "New" }, { key = "quest", label = "Quest items" }, { key = "equip", label = "Equipment" },
+    { key = "consum", label = "Consumables" }, { key = "trade", label = "Trade goods and reagents" },
+    { key = "ammo", label = "Ammunition and bags" }, { key = "other", label = "Other" }, { key = "junk", label = "Junk" },
+}
+-- pure: the category key of an item (quality, classID, quest item?, new?)
+function ns.Category(quality, classID, isQuest, isNew)
+    if isNew then return "new" end
+    if quality == 0 then return "junk" end
+    if isQuest or classID == 12 then return "quest" end
+    if classID == 2 or classID == 4 then return "equip" end
+    if classID == 0 then return "consum" end
+    if classID == 5 or classID == 7 or classID == 9 then return "trade" end
+    if classID == 1 or classID == 6 or classID == 11 then return "ammo" end
+    return "other"
+end
+-- pure: order inside a category: better quality first, then name, then place in the bags
+function ns.CategoryLess(a, b)
+    if (a.q or 0) ~= (b.q or 0) then return (a.q or 0) > (b.q or 0) end
+    if (a.name or "") ~= (b.name or "") then return (a.name or "") < (b.name or "") end
+    return a.order < b.order
+end
+
 
 function ns.MoneyText(c)
     c = math.floor(c or 0)
@@ -279,12 +305,56 @@ local function Layout(w)
         local kr = (p.showKeyring and KR and (C_Container.GetContainerNumSlots(KR) or 0) > 0) and KR or nil
         sections = ns.Sections(list, RB, p.splitReagent ~= false, kr)
     end
+    -- 0.4.0: categories: the main group becomes one group per category (prepared slots), then the empty slots
+    if p.categories and not isBank and sections[1] then
+        local buckets, empties, order = {}, {}, 0
+        for _, bag in ipairs(sections[1].bags) do
+            local n = C_Container.GetContainerNumSlots(bag) or 0
+            for slot = 1, n do
+                local btn = slots[bag * 100 + slot] or MakeSlot(w, bag, slot)
+                if not btn then pendingCombat = true else
+                    StyleSlot(btn)
+                    order = order + 1
+                    if Fill(btn, p) then
+                        local info = C_Container.GetContainerItemInfo(bag, slot)
+                        local classID, name
+                        if info and info.itemID and C_Item.GetItemInfoInstant then
+                            local _, _, _, _, _, cid = C_Item.GetItemInfoInstant(info.itemID); classID = cid
+                        end
+                        if info and info.hyperlink then name = C_Item.GetItemInfo(info.hyperlink) end
+                        local qi = C_Container.GetContainerItemQuestInfo and C_Container.GetContainerItemQuestInfo(bag, slot)
+                        local key = ns.Category(info and info.quality, classID, qi and (qi.isQuestItem or qi.questID) and true or false,
+                            p.newFirst ~= false and ns.IsNew(p, info) or false)
+                        buckets[key] = buckets[key] or {}
+                        table.insert(buckets[key], { btn = btn, q = info and info.quality, name = name, order = order })
+                    else empties[#empties + 1] = btn end
+                end
+            end
+            for slot = n + 1, 98 do local b = slots[bag * 100 + slot]; if b then b:Hide() else break end end
+        end
+        local out = {}
+        for _, c in ipairs(ns.CATEGORIES) do
+            local list = buckets[c.key]
+            if list and #list > 0 then
+                table.sort(list, ns.CategoryLess)
+                local btns = {}
+                for k, e in ipairs(list) do btns[k] = e.btn end
+                out[#out + 1] = { slotsList = btns, label = c.label .. "  (" .. #list .. ")", key = "cat" }
+            end
+        end
+        if #empties > 0 then
+            if p.hideEmpty then for k = 2, #empties do empties[k]:Hide() end; empties = { empties[1] } end
+            out[#out + 1] = { slotsList = empties, label = "Empty", key = "empty" }
+        end
+        for k = 2, #sections do out[#out + 1] = sections[k] end
+        sections = out
+    end
     local extra = 0
     w.seps = w.seps or {}
     for _, sp in ipairs(w.seps) do sp.line:Hide(); sp.label:Hide() end
     local nsep = 0
     for si, sec in ipairs(sections) do
-    if si > 1 then
+    if si > 1 or sec.slotsList then
         -- a new row, then a band with the group's name and a thin line
         i = ns.NextRowStart(i, cols)
         local rowsBefore = i / cols
@@ -307,7 +377,19 @@ local function Layout(w)
         extra = extra + ns.SECTION_GAP
         keptEmpty = false
     end
-    for bi, bag in ipairs(sec.bags) do
+    if sec.slotsList then
+        for _, btn in ipairs(sec.slotsList) do
+            total = total + 1
+            if sec.key == "empty" then free = free + 1 end
+            i = i + 1
+            btn:SetSize(size, size)
+            btn:ClearAllPoints()
+            local x, y = ns.SlotXY(i, cols, size, gap)
+            btn:SetPoint("TOPLEFT", w.grid, "TOPLEFT", x, y - extra)
+            btn:Show()
+        end
+    end
+    for bi, bag in ipairs(sec.bags or {}) do
         local n = C_Container.GetContainerNumSlots(bag) or 0
         if p.splitBags and bi > 1 and n > 0 then i = ns.NextRowStart(i, cols) end
         local from, to, step = 1, n, 1
@@ -614,8 +696,9 @@ local function Build(name, titleText, bags, onClose, onSort, onJunk)
         local kr = ToggleButton(w, "keyring", "Keyring", "showKeyring", "The keyring is shown under the bags.", "The keyring is hidden.")
         local rg = ToggleButton(w, "reagents", "Reagent bag apart", "splitReagent", "The reagent bag has its own group of slots.", "The reagent bag's slots follow the others.")
         local bb = ToggleButton(w, "bags", "Bag slots", "showBagBar", "Your bags are shown under the title: hover one to see its slots.", "The bag slots are hidden.")
-        w.toggles = { kr, rg, bb }
-        w.rightW = 6 + 22 + 6 + 22 + 4 + 22 + 10 + 3 * 26
+        local cg = ToggleButton(w, "categories", "Categories", "categories", "Items in groups: new, quest, equipment, consumables, trade goods, other, junk.", "Items in bag order.")
+        w.toggles = { kr, rg, bb, cg }
+        w.rightW = 6 + 22 + 6 + 22 + 4 + 22 + 10 + 4 * 26
         w.bagBar = BuildBagBar(w)
     end
     w.sortB:SetScript("OnClick", function()

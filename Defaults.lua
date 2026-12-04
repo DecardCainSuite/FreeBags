@@ -24,7 +24,9 @@ ns.DEFAULTS = {
     showJunk = true,
     showBagBar = true,       -- 0.3.1: your bag slots in a band under the title (hover a bag: its slots stand out)
     splitReagent = true,     -- 0.3.1: the reagent bag's slots in a group of their own
-    showKeyring = false,     -- 0.3.1: the keyring's slots under the bags         -- 0.3.1: "sell grey items" button in the header (works at a vendor)
+    showKeyring = false,     -- 0.3.1: the keyring's slots under the bags
+    categories = false,      -- 0.4.0: items in groups (new, quest, equipment, consumables, trade goods, other, junk)
+    newFirst = true,         -- 0.4.0: with categories, the items you just got in a "New" group first
     showFree = true,
     showMoney = true,
     -- 0.3: slots
