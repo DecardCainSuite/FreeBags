@@ -9,7 +9,7 @@ ns.DEFAULTS = {
     spacing = 4,
     scale = 1,
     qualityBorders = true,   -- border in the item's quality colour (from borderQuality and better)
-    itemLevel = true,        -- item level on equipment
+    itemLevel = true,        -- item level on weapons and armour (0.3.1: not on other items)
     junkDim = true,          -- grey items dimmed
     newGlow = true,          -- glow on items you just got, until you hover them
     pos = nil,               -- { corner, x, y } offset of the window's corner from the screen's same corner; nil = bottom right
@@ -21,6 +21,7 @@ ns.DEFAULTS = {
     padding = 10,
     showTitle = true,
     showSort = true,
+    showJunk = true,         -- 0.3.1: "sell grey items" button in the header (works at a vendor)
     showFree = true,
     showMoney = true,
     -- 0.3: slots

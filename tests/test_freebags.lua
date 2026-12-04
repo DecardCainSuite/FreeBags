@@ -83,3 +83,46 @@ eq("applier", done[1], "FreeBags")
 eq("bags", ns.P().pos.corner .. ns.P().pos.y, "BOTTOMRIGHT239")
 eq("bank", ns.P().bankPos.corner .. ns.P().bankPos.x, "BOTTOMLEFT4")
 io.write(string.format("layout: %d passed, %d failed\n", pass, fail))
+
+-- 0.3.1b: toggle inside ToggleAllBags, item level, junk button, API
+do
+    pass, fail = 0, 0
+    local H = {}
+    for _, h in ipairs(HOOKED) do if type(h[1]) == "string" then H[h[1]] = h[2] end end
+    FreeBagsFrame:Hide()
+    -- the game thinks its bags are open: ToggleAllBags -> CloseAllBags (inner) then our ToggleAllBags hook
+    NOW = 7000; H.CloseAllBags(); H.ToggleAllBags()
+    eq("toggle with inner close opens", FreeBagsFrame._shown, true)
+    -- the game thinks they are closed: OpenAllBags (inner) then ToggleAllBags
+    NOW = 7001; H.OpenAllBags(); H.ToggleAllBags()
+    eq("toggle with inner open closes (was open)", FreeBagsFrame._shown, false)
+    NOW = 7002; H.OpenAllBags(); H.ToggleAllBags()
+    eq("toggle with inner open opens (was closed)", FreeBagsFrame._shown, true)
+    NOW = 7003; H.ToggleBackpack(); H.ToggleAllBags()
+    eq("two toggles one key", FreeBagsFrame._shown, false)
+    eq("api toggle", FreeBagsAPI.Toggle(), true)
+    eq("api opened", FreeBagsFrame._shown, true)
+    -- item level only on weapons and armour
+    eq("ilvl armour", ns.ShowsItemLevel("INVTYPE_CHEST", 4), true)
+    eq("ilvl weapon", ns.ShowsItemLevel("INVTYPE_WEAPON", 2), true)
+    eq("no ilvl hearthstone", ns.ShowsItemLevel("INVTYPE_NON_EQUIP_IGNORE", 15), false)
+    eq("no ilvl reagent", ns.ShowsItemLevel("", 7), false)
+    eq("no ilvl ammo", ns.ShowsItemLevel("INVTYPE_AMMO", 6), false)
+    eq("no ilvl bag", ns.ShowsItemLevel("INVTYPE_BAG", 1), false)
+    eq("no ilvl shirt", ns.ShowsItemLevel("INVTYPE_BODY", 4), false)
+    ns.LayoutBags()
+    local shown = 0
+    for _, fr in ipairs(ALLFRAMES) do if fr.fbLevel and fr.fbLevel._text and fr.fbLevel._text ~= "" then shown = shown + 1 end end
+    eq("no level on cloth", shown, 0)
+    -- junk button
+    eq("junk button", FreeBagsFrame.junkB ~= nil, true)
+    local gii = C_Item.GetItemInfo
+    C_Item.GetItemInfo = function(l) if l == "item:1" then return "Broken Fang", l, 0, 1, 1, "Junk", "", 1, "INVTYPE_NON_EQUIP_IGNORE", 0, 7, 15 end return gii(l) end
+    eq("junk list", #ns.JunkList(), 1)
+    C_Item.GetItemInfo = gii
+    FIRE("MERCHANT_CLOSED")
+    eq("not at merchant", ns.AtMerchant(), false)
+    eq("no error", #(FreeBagsDB.errors or {}), 0)
+    for _, e in ipairs(FreeBagsDB.errors or {}) do io.write("  error: " .. e.where .. ": " .. e.msg .. "\n") end
+    io.write(string.format("0.3.1b: %d passed, %d failed\n", pass, fail))
+end

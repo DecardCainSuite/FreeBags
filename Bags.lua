@@ -8,7 +8,9 @@
 --   * the game's bag windows are kept closed out of sight (moved into a hidden frame), except Forever's keyring;
 --     the game's bank window too, while the bank is open (closing ours closes the bank);
 --   * opening and closing follow the game's own functions through post-hooks (ToggleBackpack, ToggleBag, OpenAllBags,
---     CloseAllBags, ToggleAllBags); one key press can call two of them, so a second toggle in the same frame is ignored.
+--     CloseAllBags, ToggleAllBags); one key press can call several of them (ToggleAllBags calls OpenAllBags or
+--     CloseAllBags inside): 0.3.1 remembers whether the window was open at the first call of the frame and every
+--     call of that frame works from it (0.3.0 could open then close at once: "nothing shows").
 
 local ADDON, ns = ...
 local UI = LibStub("LibFreeUI-1.0")
@@ -17,7 +19,7 @@ local C = UI.C
 
 local slots, parents = {}, {}
 local query = ""
-local lastToggle = -1
+local hookFrame, startShown = -1, false
 local pendingCombat = false
 local win, bankWin
 local hidden
@@ -187,6 +189,17 @@ local function MakeSlot(w, bag, slot)
     return btn
 end
 
+-- pure (0.3.1): item level only on gear you wear (weapons and armour). This client says
+-- "INVTYPE_NON_EQUIP_IGNORE" for everything else (0.3.0 showed a level on hearthstones, food, reagents...)
+local NO_LEVEL = { [""] = true, INVTYPE_NON_EQUIP_IGNORE = true, INVTYPE_NON_EQUIP = true, INVTYPE_BAG = true,
+                   INVTYPE_QUIVER = true, INVTYPE_AMMO = true, INVTYPE_TABARD = true, INVTYPE_BODY = true }
+function ns.ShowsItemLevel(equipLoc, classID)
+    if type(equipLoc) ~= "string" or NO_LEVEL[equipLoc] then return false end
+    if not equipLoc:find("^INVTYPE_") then return false end
+    if classID ~= nil and classID ~= 2 and classID ~= 4 then return false end   -- 2 weapon, 4 armour
+    return true
+end
+
 local function Fill(btn, p)
     local bag, slot = btn.fbBag, btn.fbSlot
     local info = C_Container.GetContainerItemInfo(bag, slot)
@@ -208,8 +221,8 @@ local function Fill(btn, p)
     -- item level on equipment
     local lvl = ""
     if p.itemLevel and info and info.hyperlink and C_Item.GetDetailedItemLevelInfo then
-        local equip = select(9, C_Item.GetItemInfo(info.hyperlink))
-        if equip and equip ~= "" and equip ~= "INVTYPE_BAG" and (q or 0) >= (tonumber(p.levelQuality) or 1) then
+        local _, _, _, _, _, _, _, _, equip, _, _, classID = C_Item.GetItemInfo(info.hyperlink)
+        if ns.ShowsItemLevel(equip, classID) and (q or 0) >= (tonumber(p.levelQuality) or 1) then
             lvl = C_Item.GetDetailedItemLevelInfo(info.hyperlink) or ""
         end
         if lvl ~= "" and q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q] then
@@ -279,6 +292,13 @@ local function Layout(w)
     w.money:SetText(ns.MoneyText(GetMoney())); w.money:SetShown(p.showMoney ~= false and not isBank)
     w.title:SetShown(p.showTitle ~= false or isBank)
     w.sortB:SetShown(p.showSort ~= false)
+    if w.junkB then
+        w.junkB:ClearAllPoints()
+        if p.showSort ~= false then w.junkB:SetPoint("RIGHT", w.sortB, "LEFT", -4, 0)
+        else w.junkB:SetPoint("TOPRIGHT", -34, -6) end
+        w.junkB:SetShown(p.showJunk ~= false)
+        w.junkB.icon:SetAlpha(ns.AtMerchant() and 1 or 0.45)
+    end
     w:SetScale(tonumber(p.scale) or 1)
 end
 ns.LayoutBags = function() Layout(win); if bankWin and bankWin:IsShown() then Layout(bankWin) end end
@@ -321,6 +341,25 @@ end
 -- the anchor setting changed: keep the window where it is, re-anchored on the new corner
 function ns.ReAnchor() if win then SavePlace(win) end end
 
+local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
+-- 0.3.1: square icon button with a tooltip (sort, sell grey items)
+local function IconButton(parent, icon, title, lines)
+    local b = CreateFrame("Button", nil, parent); b:SetSize(22, 22)
+    local bg = b:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(unpack(C.control))
+    local t = b:CreateTexture(nil, "ARTWORK"); t:SetSize(16, 16); t:SetPoint("CENTER"); t:SetTexture(MEDIA .. icon)
+    t:SetVertexColor(unpack(C.dim))
+    b.icon = t
+    b:SetScript("OnEnter", function(self)
+        bg:SetColorTexture(unpack(C.hover)); t:SetVertexColor(unpack(C.accent))
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(title, 1, 0.54, 0.24)
+        for _, l in ipairs(type(lines) == "function" and lines() or lines or {}) do GameTooltip:AddLine(l, 0.8, 0.8, 0.8, true) end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() bg:SetColorTexture(unpack(C.control)); t:SetVertexColor(unpack(C.dim)); GameTooltip:Hide() end)
+    return b
+end
+
 local function SmallButton(parent, text, w)
     local b = CreateFrame("Button", nil, parent); b:SetSize(w, 22)
     local bg = b:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(unpack(C.control))
@@ -330,7 +369,7 @@ local function SmallButton(parent, text, w)
     return b
 end
 
-local function Build(name, titleText, bags, onClose, onSort)
+local function Build(name, titleText, bags, onClose, onSort, onJunk)
     local w = CreateFrame("Frame", name, UIParent)
     w:SetFrameStrata("HIGH"); w:SetToplevel(true); w:EnableMouse(true); w:SetMovable(true); w:SetClampedToScreen(true)
     tinsert(UISpecialFrames, name)
@@ -358,7 +397,19 @@ local function Build(name, titleText, bags, onClose, onSort)
     local close = CreateFrame("Button", nil, w); close:SetSize(22, 22); close:SetPoint("TOPRIGHT", -6, -6)
     local x = close:CreateFontString(nil, "OVERLAY"); UI.SetFont(x, 16); x:SetPoint("CENTER"); x:SetText("×"); x:SetTextColor(unpack(C.dim))
     close:SetScript("OnClick", function() w:Hide(); if onClose then onClose() end end)
-    w.sortB = SmallButton(w, "Sort", 46); w.sortB:SetPoint("RIGHT", close, "LEFT", -6, 0)
+    -- w.sortB = SmallButton(w, "Sort", 46)   -- 0.3.0: a text button; 0.3.1: an icon
+    w.sortB = IconButton(w, "sort", "Sort", { "Sorts the items of these bags." })
+    w.sortB:SetPoint("RIGHT", close, "LEFT", -6, 0)
+    if onJunk then
+        w.junkB = IconButton(w, "junk", "Sell grey items", function()
+            local v, n = ns.JunkValue(ns.JunkList())
+            local out = { n > 0 and string.format("%d grey item%s: %s.", n, n > 1 and "s" or "", ns.MoneyText(v)) or "No grey item to sell." }
+            out[#out + 1] = ns.AtMerchant() and "Click to sell them all." or "Talk to a vendor first."
+            return out
+        end)
+        w.junkB:SetPoint("RIGHT", w.sortB, "LEFT", -4, 0)
+        w.junkB:SetScript("OnClick", function() onJunk() end)
+    end
     w.sortB:SetScript("OnClick", function()
         if InCombatLockdown() then ns.Print("not during a fight.") return end
         onSort()
@@ -374,15 +425,19 @@ local function Build(name, titleText, bags, onClose, onSort)
     return w
 end
 
+-- first call of this frame: remember whether the window was open (every call of the frame works from that)
+local function Begin()
+    local now = GetTime()
+    if now ~= hookFrame then hookFrame = now; startShown = win:IsShown() and true or false end
+end
 function ns.ToggleBags(force)
     if not win then return end
-    local now = GetTime()
-    if not force and now == lastToggle then return end   -- one key press may call two toggles
-    lastToggle = now
-    win:SetShown(not win:IsShown())
+    if force then hookFrame = -1 end
+    Begin()
+    win:SetShown(not startShown)
 end
-function ns.ShowBags() if win and not win:IsShown() then win:Show() end end
-local function CloseBags() if win and win:IsShown() then win:Hide() end end
+function ns.ShowBags() if win then Begin(); if not win:IsShown() then win:Show() end end end
+local function CloseBags() if win then Begin(); if win:IsShown() then win:Hide() end end end
 
 -- ------------------------------------------------------------ the game's bag and bank windows
 local function Hidden()
@@ -449,29 +504,67 @@ function ns.JunkValue(list)
     end
     return v, n
 end
-local function SellJunk()
-    if not P().sellJunk or not C_Container.UseContainerItem then return end
-    local sold = {}
+-- grey items in the bags that sell for something: list of { quality, price, count, bag, slot }
+function ns.JunkList()
+    local out = {}
     for _, bag in ipairs(BagList()) do
         for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info and info.quality == 0 and not info.hasNoValue and not info.isLocked and info.hyperlink then
                 local price = select(11, C_Item.GetItemInfo(info.hyperlink)) or 0
-                if price > 0 then
-                    sold[#sold + 1] = { quality = 0, price = price, count = info.stackCount or 1 }
-                    C_Container.UseContainerItem(bag, slot)
-                end
+                if price > 0 then out[#out + 1] = { quality = 0, price = price, count = info.stackCount or 1, bag = bag, slot = slot } end
             end
         end
     end
-    local v, n = ns.JunkValue(sold)
-    if n > 0 then ns.Print(string.format("sold %d grey item%s for %s.", n, n > 1 and "s" or "", ns.MoneyText(v))) end
+    return out
 end
+local atMerchant = false
+function ns.AtMerchant() return atMerchant end
+
+-- 0.3.1: sold in passes (the server drops requests past its rate limit), as Free QoL does: the game's
+-- SellAllJunkItems when it exists, otherwise a few stacks per pass; stops when nothing more sells
+local sweep
+local function SellJunk(byHand)
+    if not byHand and not P().sellJunk then return end
+    if not atMerchant then if byHand then ns.Print("talk to a vendor first.") end return end
+    if sweep then return end
+    local v0, n0 = ns.JunkValue(ns.JunkList())
+    if n0 == 0 then if byHand then ns.Print("no grey item to sell.") end return end
+    local last, stalls, passes = math.huge, 0, 0
+    local function Pass()
+        sweep = nil
+        local list = ns.JunkList()
+        local n = #list
+        if not atMerchant or n == 0 or stalls >= 3 or passes >= 15 then
+            local left = ns.JunkValue(list)
+            local sold = math.max(0, v0 - (atMerchant and left or 0))
+            if sold > 0 then ns.Print("sold grey items for " .. ns.MoneyText(sold) .. ".") end
+            ns.LayoutBags()
+            return
+        end
+        if n >= last then stalls = stalls + 1 else stalls = 0 end
+        last, passes = n, passes + 1
+        if C_MerchantFrame and C_MerchantFrame.SellAllJunkItems then C_MerchantFrame.SellAllJunkItems()
+        elseif C_Container.UseContainerItem then
+            for i = 1, math.min(n, 6) do C_Container.UseContainerItem(list[i].bag, list[i].slot) end
+        end
+        sweep = C_Timer.NewTimer(stalls > 0 and 0.8 or 0.4, Pass)
+    end
+    Pass()
+end
+ns.SellJunk = SellJunk
+
+-- 0.3.1: for Free Data Bars' "bags" block (and anyone else): open / close Free Bags directly.
+-- Returns true when Free Bags handles the bags (false: the game's own bag windows are in use).
+local takenOver = false
+FreeBagsAPI = FreeBagsAPI or {}
+function FreeBagsAPI.Toggle() if takenOver and win then ns.ToggleBags(true); return true end return false end
+function FreeBagsAPI.IsShown() return win and win:IsShown() or false end
 
 ns.Module("bags", function()
     win = Build("FreeBagsFrame", "Bags", BagList, nil, function()
         if C_Container.SortBags then C_Container.SortBags() elseif SortBags then SortBags() end
-    end)
+    end, function() SellJunk(true) end)
     bankWin = Build("FreeBagsBankFrame", "Bank", ns.BankList, function() if CloseBankFrame then CloseBankFrame() end end, function()
         if C_Container.SortBankBags then C_Container.SortBankBags() elseif SortBankBags then SortBankBags() end
     end)
@@ -483,7 +576,7 @@ ns.Module("bags", function()
     if P().bankPosV ~= 2 then P().bankPos = nil; P().bankPosV = 2 end
     -- the bags' contents may not be known at login yet: the "new" baseline is taken a little later
     if C_Timer and C_Timer.After then C_Timer.After(5, function() ns.TakeBaseline() end) else ns.TakeBaseline() end
-    if P().enabled then TakeOver() end
+    if P().enabled then TakeOver(); takenOver = true end
     local function Dirty()
         if win:IsShown() then ns.Safe("layout", Layout, win) end
         if bankWin:IsShown() then ns.Safe("layout bank", Layout, bankWin) end
@@ -494,7 +587,8 @@ ns.Module("bags", function()
     end
     ns.On("BANKFRAME_OPENED", function() ns.Safe("bank", BankOpened) end)
     ns.On("BANKFRAME_CLOSED", function() ns.Safe("bank", BankClosed) end)
-    ns.On("MERCHANT_SHOW", function() ns.Safe("sell", SellJunk) end)
+    ns.On("MERCHANT_SHOW", function() atMerchant = true; ns.Safe("sell", SellJunk); Dirty() end)
+    ns.On("MERCHANT_CLOSED", function() atMerchant = false; Dirty() end)
     ns.On("PLAYER_REGEN_ENABLED", function() if pendingCombat then pendingCombat = false; Dirty() end end)
     ns.OnSetting(function() Place(win); Place(bankWin); Dirty() end)
 end)
