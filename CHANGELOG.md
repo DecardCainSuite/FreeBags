@@ -1,5 +1,6 @@
 ## Free Bags 0.4.0
 
+- Shared library LibFreeLayout 3 (one switch for every Free addon's move mode).
 - **Categories** (new button in the header, or Options › Groups): your items in labelled groups, as in Baganator: New, Quest items, Equipment, Consumables, Trade goods and reagents, Ammunition and bags, Other, Junk, then the empty slots. Better quality first in each group. The reagent bag and the keyring keep their own groups.
 
 ## Free Bags 0.3.1
