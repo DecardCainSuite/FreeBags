@@ -24,10 +24,12 @@ The slides have dashed frames waiting for screenshots: see `curseforge/shots/REA
 
 Every bag in one compact window, in the Free suite's look.
 
-- Opens with the bag key; the game's own bag windows stay closed (Forever's keyring keeps its own).
+- Opens with the bag key; the game's own bag windows stay closed.
+- **Your bags in a band** under the title: free slots per bag, hover one to see its slots, drag a bag in or out.
+- The **reagent bag** in a group of its own, and the **keyring** under the bags if you want it: one icon button each.
 - **Search** by name or type: other items fade out.
-- Quality borders, item level on equipment, grey items dimmed.
-- Free slots and money at the bottom, a **Sort** button.
+- Quality borders, item level on weapons and armour, grey items dimmed.
+- Free slots and money at the bottom, **Sort** and **Sell grey items** buttons.
 - Columns, slot size, spacing and scale are yours to set.
 
 Items work exactly as in the game's bags (use, move, sell, split): each slot is the game's own item button.
