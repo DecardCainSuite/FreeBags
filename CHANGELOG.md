@@ -1,5 +1,7 @@
 ## Free Bags 0.4.0
 
+- **Profiles under your full name**: names have a space on this server and the game gave the first name only, so two characters with the same first name (Decard Exe, Decard Cainn) shared their profile. Each character is now known by its full name and takes over the profile it had (its own copy when it was its old personal profile).
+- **Windows in combat**: the options window closes when a fight starts and opens again when it ends (open in a fight, it could not be closed and Escape only emptied it).
 - Shared library LibFreeLayout 3 (one switch for every Free addon's move mode).
 - **Categories** (new button in the header, or Options › Groups): your items in labelled groups, as in Baganator: New, Quest items, Equipment, Consumables, Trade goods and reagents, Ammunition and bags, Other, Junk, then the empty slots. Better quality first in each group. The reagent bag and the keyring keep their own groups.
 
