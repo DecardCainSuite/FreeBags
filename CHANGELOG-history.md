@@ -2,6 +2,55 @@
 
 Newest first. Each release's notes come from `CHANGELOG.md` at the time it was published.
 
+## Free Bags 0.4.0
+
+- **Profiles under your full name**: names have a space on this server and the game gave the first name only, so two characters with the same first name (Decard Exe, Decard Cainn) shared their profile. Each character is now known by its full name and takes over the profile it had (its own copy when it was its old personal profile).
+- **Windows in combat**: the options window closes when a fight starts and opens again when it ends (open in a fight, it could not be closed and Escape only emptied it).
+- Shared library LibFreeLayout 3 (one switch for every Free addon's move mode).
+- **Categories** (new button in the header, or Options › Groups): your items in labelled groups, as in Baganator: New, Quest items, Equipment, Consumables, Trade goods and reagents, Ammunition and bags, Other, Junk, then the empty slots. Better quality first in each group. The reagent bag and the keyring keep their own groups.
+
+## Free Bags 0.3.1
+
+- **Bag slots** in a band under the title: backpack, bags and reagent bag with their free slots; hover one and its slots stand out; drag a bag in or out to equip it.
+- **Reagent bag apart**: its slots get a group of their own, with a labelled line.
+- **Keyring** shown under the bags (its key binding then opens Free Bags), or hidden (the game's keyring window as before).
+- Three icon buttons at the top of the bags switch these on and off (bag, flask, key); the same switches are in Slots › Groups.
+- Fix: clicking "Bags" on Free Data Bars (or the bag key) could open and close the window in the same click, so nothing showed.
+- Fix: the item level showed on every item (hearthstone, food, reagents...); it now shows on weapons and armour only.
+- The Sort button is now an icon, with a tooltip.
+- **New**: a "Sell grey items" button (coin icon) beside it: at a vendor, sells every grey item in a few passes and says what they earned. Can be hidden (Window › Header).
+
+## Free Bags 0.3.0
+
+- **Options window**: a side list (window, slots, items, bank, vendor, profiles), one column, every control aligned.
+- Profiles: a character whose realm the game never gives (seen on this server) keeps its own profile; the Free UI layout could land on a profile shared by such characters.
+- Free UI can place the bags and the bank in one go.
+- New-item glow: Free Bags now tracks it itself (more of an item than at login, until you hover it): after a /reload items no longer all look new, and sorting does not light them up.
+- The game's own new-item and shop glows are kept off the slots.
+- The bank opens beside the bags (on the side with more room) until you move it.
+- **Bank** in a Free Bags window (search, sort, item levels, quality borders) next to your bags; closing it closes the bank. Can be turned off.
+- **Sell grey items** at vendors (off by default), with the total in the chat.
+- **Live preview**: your bag window opens beside the options and shows every change at once; an "Open the bags" button in the options.
+- **Window**: the corner it grows from, lock, background opacity, padding, title, Sort button, free slots and money can each be hidden.
+- **Slots**: each bag on new rows, last bag first, hide empty slots (one kept to drop items on), empty slot shade, font and size of stack counts.
+- **Items**: quality borders from white, green, blue or purple; item level place, size and quality colour; grey items and search opacity.
+- The options are split into tabs (Window, Slots, Bank & vendor, Profiles).
+
+## Free Bags 0.2.0
+
+- **New items glow** until you hover them, so the loot you just picked up is easy to find (can be turned off).
+
+## Free Bags 0.1.0
+
+First version.
+
+- All your bags in one compact window, opened by the bag key (the game's own windows stay closed; Forever's keyring keeps its own window).
+- **Search** by name or type ("cloth", "potion"): other items fade out.
+- Quality borders (green and better), item level on equipment, grey items dimmed.
+- Free slots and your money at the bottom; **Sort** button (not during a fight).
+- Columns, slot size, spacing and scale are yours to set; drag the window by its title.
+- Options in Free Hub (or `/fbags options`), per-character profiles. Minimap button: left-click bags, right-click options.
+
 ## Free Bags 0.3.1
 
 - **Bag slots** in a band under the title: backpack, bags and reagent bag with their free slots; hover one and its slots stand out; drag a bag in or out to equip it.
