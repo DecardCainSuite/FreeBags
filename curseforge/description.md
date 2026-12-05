@@ -30,6 +30,7 @@ Every bag in one compact window, in the Free suite's look.
 - **Search** by name or type: other items fade out.
 - Quality borders, item level on weapons and armour, grey items dimmed.
 - Free slots and money at the bottom, **Sort** and **Sell grey items** buttons.
+- **Categories** (header button, or Options › Groups): your items in labelled groups — New, Quest items, Equipment, Consumables, Trade goods and reagents, Ammunition and bags, Other, Junk, then the empty slots — better quality first in each group.
 - Columns, slot size, spacing and scale are yours to set.
 
 Items work exactly as in the game's bags (use, move, sell, split): each slot is the game's own item button.
