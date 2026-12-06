@@ -85,6 +85,38 @@ function ns.Sections(normal, reagent, split, keyring)
     if keyring then out[#out + 1] = { bags = { keyring }, label = "Keyring", key = "keyring" } end
     return out
 end
+-- pure (0.4.1): what a special bag holds, from its family bits (0 = any item)
+local FAMILIES = { { 1, "arrows" }, { 2, "bullets" }, { 4, "soul shards" }, { 8, "leatherworking" }, { 16, "inscription" },
+                   { 32, "herbs" }, { 64, "enchanting" }, { 128, "engineering" }, { 256, "keys" }, { 512, "gems" },
+                   { 1024, "mining" }, { 2048, "soulbound gear" }, { 32768, "fishing" }, { 65536, "cooking" } }
+function ns.FamilyText(family)
+    family = tonumber(family) or 0
+    if family == 0 then return nil end
+    local out = {}
+    for _, f in ipairs(FAMILIES) do
+        if math.floor(family / f[1]) % 2 == 1 then out[#out + 1] = f[2] end
+    end
+    if #out == 0 then return "special items" end
+    return table.concat(out, ", ")
+end
+-- pure (0.4.1): split bags into normal ones and special ones (quiver, ammo pouch, soul bag...) given familyOf(bag)
+function ns.SplitSpecial(bags, familyOf)
+    local normal, special = {}, {}
+    for _, b in ipairs(bags) do
+        local f = familyOf(b) or 0
+        if f ~= 0 then special[#special + 1] = { bag = b, family = f } else normal[#normal + 1] = b end
+    end
+    return normal, special
+end
+local function BagFamily(bag)
+    if bag == 0 or not C_Container.GetContainerNumFreeSlots then return 0 end
+    local ok, _, fam = pcall(C_Container.GetContainerNumFreeSlots, bag)
+    return ok and tonumber(fam) or 0
+end
+local function BagTitle(bag)
+    local n = (C_Container.GetBagName and C_Container.GetBagName(bag)) or (GetBagName and GetBagName(bag))
+    return n or "Special bag"
+end
 -- height of the band between two groups (label + line)
 ns.SECTION_GAP = 20
 -- 0.4.0: categories (as Baganator / AdiBags): the bags' items in labelled groups, in this order, empty slots last.
@@ -221,6 +253,13 @@ local function MakeSlot(w, bag, slot)
     btn.fbNew:SetTexture("Interface\\Buttons\\UI-ActionButton-Border"); btn.fbNew:SetBlendMode("ADD")
     btn.fbNew:SetTexCoord(0.2, 0.8, 0.2, 0.8); btn.fbNew:SetVertexColor(1, 0.8, 0.3, 0.9); btn.fbNew:Hide()
     btn:HookScript("OnEnter", function(self)
+        if self.fbSpecial and GameTooltip and not C_Container.GetContainerItemInfo(self.fbBag, self.fbSlot) then
+            local title, what = strsplit("|", self.fbSpecial)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine("Empty " .. title .. " slot", 1, 0.54, 0.24)
+            GameTooltip:AddLine("This bag holds " .. what .. " only.", 0.93, 0.94, 0.96, true)
+            GameTooltip:Show()
+        end
         if self.fbNew:IsShown() then
             self.fbNew:Hide()
             local info = C_Container.GetContainerItemInfo(self.fbBag, self.fbSlot)
@@ -285,6 +324,7 @@ local function Fill(btn, p)
     return info ~= nil
 end
 
+local BagFree   -- defined with the bag buttons below
 local function Layout(w)
     if not w then return end
     local p = P()
@@ -304,6 +344,21 @@ local function Layout(w)
     else
         local kr = (p.showKeyring and KR and (C_Container.GetContainerNumSlots(KR) or 0) > 0) and KR or nil
         sections = ns.Sections(list, RB, p.splitReagent ~= false, kr)
+    end
+    -- 0.4.1: special bags (quiver, ammo pouch, soul bag, profession bags) get their own labelled group
+    for _, btn in pairs(slots) do if btn.fbBank == isBank then btn.fbSpecial = nil end end
+    if p.splitSpecial ~= false and sections[1] and sections[1].bags then
+        local normal, special = ns.SplitSpecial(sections[1].bags, BagFamily)
+        if #special > 0 then
+            sections[1].bags = normal
+            for k, sp in ipairs(special) do
+                local what = ns.FamilyText(sp.family)
+                local f, n = BagFree(sp.bag)
+                table.insert(sections, 1 + k, { bags = { sp.bag }, key = "special",
+                    label = BagTitle(sp.bag) .. "  ·  " .. what .. " only  (" .. f .. " / " .. n .. " free)",
+                    special = BagTitle(sp.bag) .. "|" .. what })
+            end
+        end
     end
     -- 0.4.0: categories: the main group becomes one group per category (prepared slots), then the empty slots
     if p.categories and not isBank and sections[1] then
@@ -389,6 +444,15 @@ local function Layout(w)
             btn:Show()
         end
     end
+    local anyKey = false
+    if sec.key == "keyring" then
+        for _, bag in ipairs(sec.bags) do
+            for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+                if C_Container.GetContainerItemInfo(bag, slot) then anyKey = true; break end
+            end
+        end
+    end
+    local counted = sec.key ~= "keyring" and sec.key ~= "special"   -- footer = normal bags only
     for bi, bag in ipairs(sec.bags or {}) do
         local n = C_Container.GetContainerNumSlots(bag) or 0
         if p.splitBags and bi > 1 and n > 0 then i = ns.NextRowStart(i, cols) end
@@ -397,11 +461,14 @@ local function Layout(w)
         for slot = from, to, step do
             local btn = slots[bag * 100 + slot] or MakeSlot(w, bag, slot)
             if not btn then pendingCombat = true else
-                if sec.key ~= "keyring" then total = total + 1 end
+                if counted then total = total + 1 end
+                btn.fbSpecial = sec.special
                 StyleSlot(btn)
                 local filled = Fill(btn, p)
-                if not filled and sec.key ~= "keyring" then free = free + 1 end
+                if not filled and counted then free = free + 1 end
                 local show = filled or not p.hideEmpty or not keptEmpty
+                -- 0.4.1: the keyring shows only your keys (one empty slot when it holds none)
+                if sec.key == "keyring" then show = filled or (not anyKey and slot == from) end
                 if not filled and p.hideEmpty then keptEmpty = true end
                 if show then
                     i = i + 1
@@ -561,7 +628,7 @@ local function InvID(bag)
 end
 local EMPTY_BAG = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag"
 local BACKPACK = "Interface\\Buttons\\Button-Backpack-Up"
-local function BagFree(bag)
+function BagFree(bag)
     local n = C_Container.GetContainerNumSlots(bag) or 0
     local f = 0
     if n > 0 and C_Container.GetContainerNumFreeSlots then f = C_Container.GetContainerNumFreeSlots(bag) or 0

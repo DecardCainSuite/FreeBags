@@ -1,5 +1,7 @@
 ## Free Bags 0.4.1
 
+- **Special bags**: a quiver, ammo pouch, soul bag or profession bag gets its own group, named after the bag with what it holds and its free slots ("Light Quiver · arrows only (1 / 6 free)"). Hovering one of its empty slots says what it takes. The free count at the bottom is for your normal bags.
+- **Keyring**: shows only the keys you have (one empty slot when you have none).
 - **Grey quest items**: a grey item used by a quest is filed under Quest items and is never sold with the junk.
 - **Smoother updates**: a burst of bag changes (looting, selling, cooldowns) now redraws the window once instead of once per change, and items whose details arrive late (item level, name) are redrawn when they come.
 - **Character bank**: up to 9 bank tabs are read when the client has them.

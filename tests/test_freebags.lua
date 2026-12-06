@@ -169,6 +169,8 @@ do
     eq("cat new first", ns.Category(0, 4, false, true), "new")
     eq("cat quest", ns.Category(1, 15, true, false), "quest")
     eq("cat grey quest", ns.Category(0, 12, true, false), "quest")
+    eq("family quiver", ns.FamilyText(1), "arrows"); eq("family soul", ns.FamilyText(4), "soul shards"); eq("family none", ns.FamilyText(0), nil)
+    do local nb, sp = ns.SplitSpecial({ 0, 1, 2, 3 }, function(b) return b == 2 and 1 or 0 end); eq("split normal", #nb, 3); eq("split special", sp[1].bag, 2) end
     eq("cat equip", ns.Category(2, 2, false, false), "equip")
     eq("cat consumable", ns.Category(1, 0, false, false), "consum")
     eq("cat trade", ns.Category(1, 7, false, false), "trade")
