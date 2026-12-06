@@ -13,6 +13,7 @@
 1. `images/fbags_1.png` — **Free Bags** — Every bag in one compact window, in the Free suite's look.
 2. `images/fbags_2.png` — **Find it now** — Type in the search box: everything else fades out.
 3. `images/fbags_3.png` — **As you like it** — Columns, slot size, spacing and scale.
+4. `images/fbags_4.png` — **Know every bag** — Quivers, ammo pouches and soul bags in their own group, with what they hold.
 
 The slides have dashed frames waiting for screenshots: see `curseforge/shots/README.md`, then run `python3 curseforge/build_gallery.py` from the repo root.
 
@@ -26,11 +27,13 @@ Every bag in one compact window, in the Free suite's look.
 
 - Opens with the bag key; the game's own bag windows stay closed.
 - **Your bags in a band** under the title: free slots per bag, hover one to see its slots, drag a bag in or out.
-- The **reagent bag** in a group of its own, and the **keyring** under the bags if you want it: one icon button each.
+- The **reagent bag** in a group of its own, and the **keyring** under the bags if you want it (only the keys you carry): one icon button each.
+- **Special bags** — quivers, ammo pouches, soul bags, profession bags — get their own group, named after the bag with what it holds and its free slots ("Light Quiver · arrows only (1 / 6 free)"). Hover an empty slot to see what it takes.
 - **Search** by name or type: other items fade out.
 - Quality borders, item level on weapons and armour, grey items dimmed.
 - Free slots and money at the bottom, **Sort** and **Sell grey items** buttons.
-- **Categories** (header button, or Options › Groups): your items in labelled groups — New, Quest items, Equipment, Consumables, Trade goods and reagents, Ammunition and bags, Other, Junk, then the empty slots — better quality first in each group.
+- The **bank** in the same look, next to your bags.
+- **Categories** (header button, or Options › Groups): your items in labelled groups — New, Quest items (grey quest items included, never sold), Equipment, Consumables, Trade goods and reagents, Ammunition and bags, Other, Junk, then the empty slots — better quality first in each group.
 - Columns, slot size, spacing and scale are yours to set.
 
 Items work exactly as in the game's bags (use, move, sell, split): each slot is the game's own item button.

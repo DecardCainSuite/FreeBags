@@ -5,3 +5,4 @@ Take each screenshot in game, crop it to what it shows (any size: it is cropped 
 - `shots/hero.png` — The bag window, full of items
 - `shots/search.png` — The bag window with a search typed (e.g. "cloth")
 - `shots/options.png` — The Free Bags options page
+- `shots/special.png` — The bag window with a quiver or soul bag group and the keyring
