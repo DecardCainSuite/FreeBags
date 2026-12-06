@@ -47,7 +47,7 @@ function ns.BankList()
         if E["BankBag_" .. i] then add(E["BankBag_" .. i])
         elseif not E.ReagentBag and not E.CharacterBankTab_1 then add((NUM_BAG_SLOTS or 4) + i) end
     end
-    for i = 1, 6 do add(E["CharacterBankTab_" .. i]) end
+    for i = 1, 9 do add(E["CharacterBankTab_" .. i]) end   -- missing tabs are nil and skipped
     return out
 end
 
@@ -98,8 +98,8 @@ ns.CATEGORIES = {
 -- pure: the category key of an item (quality, classID, quest item?, new?)
 function ns.Category(quality, classID, isQuest, isNew)
     if isNew then return "new" end
+    if isQuest or classID == 12 then return "quest" end   -- before junk: a grey quest item stays a quest item
     if quality == 0 then return "junk" end
-    if isQuest or classID == 12 then return "quest" end
     if classID == 2 or classID == 4 then return "equip" end
     if classID == 0 then return "consum" end
     if classID == 5 or classID == 7 or classID == 9 then return "trade" end
@@ -753,9 +753,9 @@ end
 local function TakeOver()
     local KEYRING = Enum and Enum.BagIndex and Enum.BagIndex.Keyring
     ParkBlizzard()
-    hooksecurefunc("ToggleAllBags", function() ns.ToggleBags(); ParkBlizzard() end)
-    hooksecurefunc("ToggleBackpack", function() ns.ToggleBags(); ParkBlizzard() end)
-    hooksecurefunc("ToggleBag", function(id)
+    hooksecurefunc("ToggleAllBags", function() ns.Safe("toggle", function() ns.ToggleBags(); ParkBlizzard() end) end)
+    hooksecurefunc("ToggleBackpack", function() ns.Safe("toggle", function() ns.ToggleBags(); ParkBlizzard() end) end)
+    hooksecurefunc("ToggleBag", function(id) ns.Safe("toggle", function()
         if KEYRING and id == KEYRING and P().showKeyring then ns.ToggleBags(); ParkBlizzard(); return end
         if KEYRING and id == KEYRING then
             local f = ContainerFrameUtil_GetShownFrameForID and ContainerFrameUtil_GetShownFrameForID(KEYRING)
@@ -763,9 +763,9 @@ local function TakeOver()
             return
         end
         ns.ToggleBags(); ParkBlizzard()
-    end)
-    hooksecurefunc("OpenAllBags", function() ns.ShowBags(); ParkBlizzard() end)
-    hooksecurefunc("CloseAllBags", function() CloseBags() end)
+    end) end)   -- hook bodies in ns.Safe: an error never breaks the game's bag toggle
+    hooksecurefunc("OpenAllBags", function() ns.Safe("open", function() ns.ShowBags(); ParkBlizzard() end) end)
+    hooksecurefunc("CloseAllBags", function() ns.Safe("close", CloseBags) end)
 end
 
 -- bank: the game's window stays open (the bank session needs it) but out of sight; ours shows the items
@@ -804,7 +804,10 @@ function ns.JunkList()
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info and info.quality == 0 and not info.hasNoValue and not info.isLocked and info.hyperlink then
                 local price = select(11, C_Item.GetItemInfo(info.hyperlink)) or 0
-                if price > 0 then out[#out + 1] = { quality = 0, price = price, count = info.stackCount or 1, bag = bag, slot = slot } end
+                local classID = select(12, C_Item.GetItemInfo(info.hyperlink))
+                local qi = C_Container.GetContainerItemQuestInfo and C_Container.GetContainerItemQuestInfo(bag, slot)
+                local quest = classID == 12 or (qi and (qi.isQuestItem or qi.questID))   -- never sell a quest item
+                if price > 0 and not quest then out[#out + 1] = { quality = 0, price = price, count = info.stackCount or 1, bag = bag, slot = slot } end
             end
         end
     end
@@ -871,12 +874,22 @@ ns.Module("bags", function()
     -- the bags' contents may not be known at login yet: the "new" baseline is taken a little later
     if C_Timer and C_Timer.After then C_Timer.After(5, function() ns.TakeBaseline() end) else ns.TakeBaseline() end
     if P().enabled then TakeOver(); takenOver = true end
-    local function Dirty()
+    -- bursts of bag events (looting, selling, cooldowns) draw once on the next frames, not once per event
+    local dirtyQueued = false
+    local function DrawNow()
+        dirtyQueued = false
         if win:IsShown() then ns.Safe("layout", Layout, win) end
         if bankWin:IsShown() then ns.Safe("layout bank", Layout, bankWin) end
     end
+    local function Dirty()
+        if not (win:IsShown() or bankWin:IsShown()) then return end
+        if not (C_Timer and C_Timer.After) then return DrawNow() end
+        if dirtyQueued then return end
+        dirtyQueued = true
+        C_Timer.After(0.05, DrawNow)
+    end
     for _, e in ipairs({ "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "PLAYER_MONEY", "INVENTORY_SEARCH_UPDATE",
-                         "BAG_CONTAINER_UPDATE", "PLAYERBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED" }) do
+                         "BAG_CONTAINER_UPDATE", "PLAYERBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED", "GET_ITEM_INFO_RECEIVED" }) do   -- late item data: redraw (item levels, names)
         ns.On(e, Dirty)
     end
     ns.On("BANKFRAME_OPENED", function() ns.Safe("bank", BankOpened) end)

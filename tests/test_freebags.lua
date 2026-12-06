@@ -168,6 +168,7 @@ do
     eq("cat junk", ns.Category(0, 4, false, false), "junk")
     eq("cat new first", ns.Category(0, 4, false, true), "new")
     eq("cat quest", ns.Category(1, 15, true, false), "quest")
+    eq("cat grey quest", ns.Category(0, 12, true, false), "quest")
     eq("cat equip", ns.Category(2, 2, false, false), "equip")
     eq("cat consumable", ns.Category(1, 0, false, false), "consum")
     eq("cat trade", ns.Category(1, 7, false, false), "trade")
