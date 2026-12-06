@@ -3,7 +3,7 @@
 ## Notes: All your bags, and the bank, in compact windows: search, quality borders, item level, free slots, money, sort, sell grey items. /fbags
 ## Category: Inventory
 ## Author: DecardCain
-## Version: 0.4.0
+## Version: 0.4.1
 ## X-Curse-Project-ID: 1847099
 ## IconTexture: Interface\AddOns\FreeBags\Media\icon
 ## OptionalDeps: FreeHub, LibSharedMedia-3.0, SharedMediaAdditionalFonts
