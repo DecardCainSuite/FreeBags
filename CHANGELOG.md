@@ -1,3 +1,7 @@
+## Free Bags 0.4.2
+
+- **Lighter updates**: the item name is looked up only while you type a search, not for every slot on every redraw.
+
 ## Free Bags 0.4.1
 
 - **Special bags**: a quiver, ammo pouch, soul bag or profession bag gets its own group, named after the bag with what it holds and its free slots ("Light Quiver · arrows only (1 / 6 free)"). Hovering one of its empty slots says what it takes. The free count at the bottom is for your normal bags.
