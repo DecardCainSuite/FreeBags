@@ -316,7 +316,9 @@ local function Fill(btn, p)
     -- search and junk
     local alpha = 1
     if info then
-        local name, _, _, _, _, kind = C_Item.GetItemInfo(info.hyperlink or "")
+        -- the item name is only needed while a search is typed
+        local name, kind
+        if query ~= "" then name, _, _, _, _, kind = C_Item.GetItemInfo(info.hyperlink or "") end
         if not ns.Matches(query, name, kind) then alpha = tonumber(p.searchAlpha) or 0.2
         elseif p.junkDim and q == 0 then alpha = tonumber(p.junkAlpha) or 0.55 end
     end
