@@ -101,6 +101,12 @@ function ns.SortDiag()
     ns.Print("sort · combat=" .. tostring(InCombatLockdown()) .. " · bags " .. state(win and win.sortB) ..
         " · bank " .. state(bankWin and bankWin.sortB) .. " (bank window shown=" .. tostring(bankWin and bankWin:IsShown()) .. ")")
     local focus = GetMouseFocus and GetMouseFocus()
+    local CC = C_Container or {}
+    ns.Print("  sort calls: SortBank=" .. tostring(CC.SortBank ~= nil) .. " SortBankBags=" .. tostring(CC.SortBankBags ~= nil) ..
+        " SortBags=" .. tostring(CC.SortBags ~= nil))
+    if CC.GetBackpackAutosortDisabled and CC.GetBankAutosortDisabled then
+        ns.Print("  autosort disabled: backpack=" .. tostring(CC.GetBackpackAutosortDisabled()) .. " bank=" .. tostring(CC.GetBankAutosortDisabled()))
+    end
     ns.Print("  mouse focus: " .. tostring(focus and (focus:GetName() or "(unnamed frame)") or "none"))
     local bl, bt = CountLocked(BagList())
     local kl, kt = CountLocked(ns.BankList())
@@ -1307,7 +1313,12 @@ ns.Module("bags", function()
     end, function() SellJunk(true) end)
     bankWin = Build("FreeBagsBankFrame", "Bank", ns.BankList, function() if CloseBankFrame then CloseBankFrame() end end, function()
         RunSort("bank", ns.BankList(), function()
-            if C_Container.SortBankBags then C_Container.SortBankBags() elseif SortBankBags then SortBankBags() end
+            -- 0.6.2: the character bank is sorted by C_Container.SortBank(Enum.BankType.Character), as Baganator does on
+            -- Forever; SortBankBags is the older call and is kept only as a fallback
+            if C_Container.SortBank and Enum and Enum.BankType and Enum.BankType.Character ~= nil then
+                C_Container.SortBank(Enum.BankType.Character)
+            elseif C_Container.SortBankBags then C_Container.SortBankBags()
+            elseif SortBankBags then SortBankBags() end
         end)
     end)
     -- 0.6.0: the bank's bag slots and Buy bag slot (the purchase is set up again each time the bank opens)
