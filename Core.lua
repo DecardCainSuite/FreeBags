@@ -127,8 +127,9 @@ SlashCmdList.FREEBAGS = function(msg)
         for _, x in ipairs(e) do ns.Print(string.format("%s x%d %s: %s", x.time or "", x.count or 1, x.where, x.msg)) end
     elseif msg == "options" then if ns.Toggle then ns.Toggle() end return
     elseif msg == "banks" then if ns.BankDiag then ns.BankDiag() end   -- 0.6.0: the bank containers and the keyring's ID
+    elseif msg == "sortdiag" then if ns.SortDiag then ns.SortDiag() end   -- 0.6.2: the Sort buttons, locked slots, last sort click
     elseif msg == "help" or msg == "?" then
-        ns.Print("/fbags = open the bags · /fbags options · /fbags errors · /fbags banks (diagnosis)")
+        ns.Print("/fbags = open the bags · /fbags options · /fbags errors · /fbags banks · /fbags sortdiag (diagnosis)")
     elseif ns.ToggleBags then ns.ToggleBags() end
 end
 function FreeBags_Toggle() if ns.Toggle then ns.Toggle() end end

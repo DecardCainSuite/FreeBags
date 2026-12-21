@@ -75,6 +75,66 @@ function ns.BankDiag()
     ns.Print("  keyring slots: " .. n)
 end
 
+-- 0.6.2: the Sort buttons' diagnosis (/fbags sortdiag). Counts the slots the client reports as locked in each list,
+-- so that a "locked" refusal can be matched to what is really locked. Reads only; changes nothing.
+local function CountLocked(list)
+    local locked, total = 0, 0
+    for _, bag in ipairs(list) do
+        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+            total = total + 1
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.isLocked then locked = locked + 1 end
+        end
+    end
+    return locked, total
+end
+ns.CountLocked = CountLocked
+
+-- Set by each Sort click: what the click asked the client to do, and the locked slots it saw at that moment.
+ns.lastSort = nil
+
+function ns.SortDiag()
+    local function state(btn)
+        if not btn then return "none" end
+        return "shown=" .. tostring(btn:IsShown()) .. " enabled=" .. tostring(btn.IsEnabled and btn:IsEnabled())
+    end
+    ns.Print("sort · combat=" .. tostring(InCombatLockdown()) .. " · bags " .. state(win and win.sortB) ..
+        " · bank " .. state(bankWin and bankWin.sortB) .. " (bank window shown=" .. tostring(bankWin and bankWin:IsShown()) .. ")")
+    local focus = GetMouseFocus and GetMouseFocus()
+    ns.Print("  mouse focus: " .. tostring(focus and (focus:GetName() or "(unnamed frame)") or "none"))
+    local bl, bt = CountLocked(BagList())
+    local kl, kt = CountLocked(ns.BankList())
+    ns.Print("  bag slots locked: " .. bl .. " / " .. bt .. " · bank slots locked: " .. kl .. " / " .. kt)
+    if C_Bank and C_Bank.FetchBankLockedReason and Enum and Enum.BankType then
+        for _, name in ipairs({ "Character", "Account" }) do
+            local bt2 = Enum.BankType[name]
+            if bt2 ~= nil then
+                local ok, reason = pcall(C_Bank.FetchBankLockedReason, bt2)
+                ns.Print("  C_Bank.FetchBankLockedReason(" .. name .. ") = " .. (ok and tostring(reason) or ("error: " .. tostring(reason))))
+            end
+        end
+    else
+        ns.Print("  C_Bank.FetchBankLockedReason: not available")
+    end
+    local s = ns.lastSort
+    if s then
+        ns.Print("  last sort click: " .. s.where .. " · " .. s.when .. " · locked seen " .. s.locked .. " / " .. s.total ..
+            " · " .. s.result)
+    else
+        ns.Print("  last sort click: none this session")
+    end
+end
+
+-- Sorts through the client's own function, recording what was locked when the click was made
+local function RunSort(where, list, fn)
+    local locked, total = CountLocked(list)
+    local ok, err = pcall(fn)
+    ns.lastSort = { where = where, when = date and date("%H:%M:%S") or "?", locked = locked, total = total,
+                    result = ok and "called the client's sort" or ("error: " .. tostring(err)) }
+    if not ok then error(err, 0) end
+end
+ns.RunSort = RunSort
+
 -- ------------------------------------------------------------ pure helpers
 -- 0.5.1: the search box reads two things. Item-level operators (ilvl>=600, ilvl<500, ilvl=580, ilvl:580-600, the
 -- range inclusive; several apply together) and the rest, which is the name or type text. Returns
@@ -1219,10 +1279,14 @@ function FreeBagsAPI.IsShown() return win and win:IsShown() or false end
 
 ns.Module("bags", function()
     win = Build("FreeBagsFrame", "Bags", BagList, nil, function()
-        if C_Container.SortBags then C_Container.SortBags() elseif SortBags then SortBags() end
+        RunSort("bags", BagList(), function()
+            if C_Container.SortBags then C_Container.SortBags() elseif SortBags then SortBags() end
+        end)
     end, function() SellJunk(true) end)
     bankWin = Build("FreeBagsBankFrame", "Bank", ns.BankList, function() if CloseBankFrame then CloseBankFrame() end end, function()
-        if C_Container.SortBankBags then C_Container.SortBankBags() elseif SortBankBags then SortBankBags() end
+        RunSort("bank", ns.BankList(), function()
+            if C_Container.SortBankBags then C_Container.SortBankBags() elseif SortBankBags then SortBankBags() end
+        end)
     end)
     -- 0.6.0: the bank's bag slots and Buy bag slot (the purchase is set up again each time the bank opens)
     bankWin.bankBar = BuildBankBar(bankWin)
