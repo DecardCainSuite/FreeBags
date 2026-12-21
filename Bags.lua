@@ -1092,6 +1092,13 @@ local function Deposit()
     if InCombatLockdown() then ns.Print("not during a fight.") return end
     if not (bankWin and bankWin:IsShown()) then ns.Print("open the bank first.") return end
     local reagents = (query or ""):match("^%s*$") ~= nil
+    -- 0.6.2: Deposit Reagents uses the game's own deposit (as ElvUI's bank buttons do): every reagent the game would
+    -- deposit goes in at once, including the ones our class test misses (Light Feather, Waylaid Crate)
+    if reagents and C_Bank and C_Bank.AutoDepositItemsIntoBank and Enum and Enum.BankType and Enum.BankType.Character ~= nil then
+        ns.Print("depositing your reagents in the bank.")
+        C_Bank.AutoDepositItemsIntoBank(Enum.BankType.Character)
+        return
+    end
     local list = {}
     for _, bag in ipairs(BagList()) do
         for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
@@ -1113,23 +1120,15 @@ local function Deposit()
         return
     end
     ns.Print("depositing " .. #list .. " " .. (reagents and "reagent" or "item") .. (#list > 1 and "s" or "") .. " in the bank.")
-    depositing = true
-    local i = 0
-    local function Step()
-        i = i + 1
-        local it = list[i]
-        if not it then depositing = false; return end
-        if InCombatLockdown() or not (bankWin and bankWin:IsShown()) then
-            depositing = false; ns.Print("deposit stopped.") return
-        end
+    -- 0.6.2: all at once (one pass in this frame), not one item every 0.25 s
+    for _, it in ipairs(list) do
+        if InCombatLockdown() or not (bankWin and bankWin:IsShown()) then ns.Print("deposit stopped.") return end
         -- the slot may have changed since the list was made: move only the same item, not locked
         local info = C_Container.GetContainerItemInfo(it.bag, it.slot)
         if info and not ns.IsSecret(info.itemID) and info.itemID == it.id and not info.isLocked then
             C_Container.UseContainerItem(it.bag, it.slot)
         end
-        C_Timer.After(0.25, Step)
     end
-    Step()
 end
 ns.Deposit = Deposit
 
