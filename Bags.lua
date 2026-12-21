@@ -175,6 +175,13 @@ local function Totals()
             if info and info.itemID then t[info.itemID] = (t[info.itemID] or 0) + (info.stackCount or 1) end
         end
     end
+    -- worn equipment counts too: taking an item off is not a new item (equipping it moves it, the total is the same)
+    if GetInventoryItemID then
+        for slot = 1, 19 do
+            local id = GetInventoryItemID("player", slot)
+            if id then t[id] = (t[id] or 0) + 1 end
+        end
+    end
     return t
 end
 function ns.TakeBaseline() baseCounts = Totals(); newIDs = {} end
