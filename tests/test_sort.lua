@@ -48,4 +48,14 @@ b:GetScript("OnClick")()
 eq("order checked later, pending first", ns.lastSort.changed, "pending")
 for _, fn in ipairs(timers) do fn() end
 eq("order changed after the sort is reported", ns.lastSort.changed, "changed")
+-- 0.6.2: the bank sort uses C_Container.SortBank(Character) when the client has it
+local bankCalls = {}
+C_Container.SortBank = function(t) bankCalls[#bankCalls + 1] = t end
+C_Container.SortBankBags = function() bankCalls[#bankCalls + 1] = "legacy" end
+Enum = Enum or {}
+Enum.BankType = { Character = 0, Account = 1 }
+local bankBtn = FreeBagsBankFrame.sortB
+bankBtn:GetScript("OnClick")()
+eq("bank click uses SortBank(Character)", bankCalls[1], 0)
+eq("legacy SortBankBags not used when SortBank exists", bankCalls[2], nil)
 io.write(string.format("sort: %d passed, %d failed\n", pass, fail))

@@ -8,7 +8,7 @@
 - **Alts**: a grid of the items of your other characters, as in the bags window (read only): pick a character from the list, filter by name or type, hover for the item's tooltip. It shows each character's bags and bank as they were at its last close. Characters need one close of their bags and bank after this update to appear. Can be turned off in Options.
 - **Diagnosis**: `/fbags banks` prints the bank containers and the keyring's ID as the client gives them.
 - **Sort diagnosis**: `/fbags sortdiag` prints the state of the Sort buttons, the locked slots of the bags and the bank, the client's bank lock reason, what the last Sort click saw, and whether the slots' order changed 2 s after it.
-- **Fixes**: the Sort button is greyed out during a fight; item levels show on the first layout, without waiting for the item cache; the game's new-item glow stays hidden; a failing bag tooltip falls back to the plain line instead of an error.
+- **Fixes**: the bank's Sort button sorts the character bank with the game's current sort call (`SortBank`), as Baganator does on Forever; the Sort button is greyed out during a fight; item levels show on the first layout, without waiting for the item cache; the game's new-item glow stays hidden; a failing bag tooltip falls back to the plain line instead of an error.
 
 ## Free Bags 0.5.0
 
