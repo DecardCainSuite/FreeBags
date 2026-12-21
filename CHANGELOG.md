@@ -4,6 +4,7 @@
 - **Deposit**: with the bank open, the Deposit button moves the bag items your search finds into the bank, one at a time. Nothing moves on its own.
 - **Deposit Reagents**: with no search, the Deposit button reads "Deposit Reagents" and moves the reagents from your bags (Reagent and Trade goods items) into the bank. Type a search and it reads "Deposit <search>" and moves what the search finds.
 - **Bank bag slots**: the bank window shows its bag slots (the base bank and the bank bags), greyed out until you buy them. Click a bag to show or hide its items. **Buy bag slot** shows the next slot's price and asks the game's own purchase button to buy it.
+- **Keyring slot**: with the keyring shown in the bags, it always has an empty slot to drop a key into; the next one appears when one fills, up to the keyring's capacity. Nothing changes in the bank.
 - **Bank keyring**: the keys no longer appear in the bank window; the keyring and the reagent bag are never listed as bank containers.
 - **Alts**: a grid of the items of your other characters, as in the bags window (read only): pick a character from the list, filter by name or type, hover for the item's tooltip. It shows each character's bags and bank as they were at its last close. Characters need one close of their bags and bank after this update to appear. Can be turned off in Options.
 - **Diagnosis**: `/fbags banks` prints the bank containers and the keyring's ID as the client gives them.

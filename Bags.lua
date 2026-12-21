@@ -612,11 +612,13 @@ local function Layout(w)
             btn:Show()
         end
     end
-    local anyKey = false
+    -- 0.6.2: the keyring always shows its first empty slot (a real slot: a key dragged onto it is put in the keyring),
+    -- so the next empty one appears as soon as one fills, up to the keyring's real capacity
+    local firstEmpty
     if sec.key == "keyring" then
         for _, bag in ipairs(sec.bags) do
             for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
-                if C_Container.GetContainerItemInfo(bag, slot) then anyKey = true; break end
+                if not C_Container.GetContainerItemInfo(bag, slot) then firstEmpty = firstEmpty or { bag, slot } end
             end
         end
     end
@@ -635,8 +637,8 @@ local function Layout(w)
                 local filled = Fill(btn, p)
                 if not filled and counted then free = free + 1 end
                 local show = filled or not p.hideEmpty or not keptEmpty
-                -- 0.4.1: the keyring shows only your keys (one empty slot when it holds none)
-                if sec.key == "keyring" then show = filled or (not anyKey and slot == from) end
+                -- 0.4.1: the keyring shows only your keys and one empty slot (0.6.2: always the first empty one)
+                if sec.key == "keyring" then show = filled or (firstEmpty ~= nil and firstEmpty[1] == bag and firstEmpty[2] == slot) end
                 if not filled and p.hideEmpty then keptEmpty = true end
                 if show then
                     i = i + 1
