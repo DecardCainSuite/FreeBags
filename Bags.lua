@@ -1175,17 +1175,18 @@ function ns.SetupBankBuy(btn)
     return true
 end
 
--- 0.6.2: the bank bag slots. Slot k is bank tab k: the game counts the purchased tabs (FetchNumPurchasedBankTabs), so
--- slot k is bought when k <= that count, and the next slot (count + 1) is the one Buy bag slot buys (the first one is
--- free: it is the slot the game gives first, not a slot we already own). Later slots are locked.
+-- 0.6.2: the bank bag slots. Slot 1 is the base bank: always there, never offered for purchase (ElvUI treats it the
+-- same way, and Baganator starts its purchase slots at 2). Slot k >= 2 is bought when k <= FetchNumPurchasedBankTabs
+-- (ElvUI's rule). The next slot to buy is the one after the bought ones; the game's first purchase may be free.
 local function BankOwned(k)
+    if k == 1 then return true end
     local n = BankPurchased()
-    if n == nil then return k == 1 end   -- the client does not say: only the first slot is assumed
-    return k <= n
+    return n ~= nil and k <= n
 end
 local function BankNext(k)
+    if k == 1 then return false end
     local n = BankPurchased()
-    return n ~= nil and k == n + 1
+    return n ~= nil and k == math.max(n, 1) + 1
 end
 -- state of slot k: "bag" (bought, holds a bag), "empty" (bought, free), "buy" (the next one to buy), "locked"
 local function BankSlotState(k, hasBag)
@@ -1237,7 +1238,8 @@ local function BankBagSlot(bar, k)
             GameTooltip:AddLine("Bought, empty. Drop a bag here.", 0.8, 0.8, 0.8, true)
         elseif st == "buy" then
             local cost = BankCost()
-            GameTooltip:AddLine("Next to buy" .. (cost and (": " .. ns.MoneyText(cost)) or "") .. ". Use Buy bag slot.", 0.8, 0.8, 0.8, true)
+            local price = cost == nil and "" or (cost == 0 and ": free" or (": " .. ns.MoneyText(cost)))
+            GameTooltip:AddLine("Next to buy" .. price .. ". Use Buy bag slot.", 0.8, 0.8, 0.8, true)
         else
             GameTooltip:AddLine("Locked: buy the slots before it first.", 0.8, 0.8, 0.8, true)
         end
