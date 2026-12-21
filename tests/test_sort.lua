@@ -25,4 +25,17 @@ eq("click sorts out of combat", sorted, 1)
 InCombatLockdown = function() return true end
 b:GetScript("OnClick")()
 eq("click in combat does not sort", sorted, 1)
+-- 0.6.2: the diagnosis runs without error, and a sort click records the locked slots it saw
+local printed = {}
+ns.Print = function(m) printed[#printed + 1] = tostring(m) end
+C_Container.GetContainerNumSlots = function(bag) return bag == 0 and 2 or 0 end
+C_Container.GetContainerItemInfo = function(bag, slot) if bag == 0 and slot == 1 then return { isLocked = true } end return nil end
+InCombatLockdown = function() return false end
+local okDiag = pcall(ns.SortDiag)
+eq("sortdiag runs without error", okDiag, true)
+local joined = table.concat(printed, "\n")
+eq("sortdiag reports the locked count", joined:find("bag slots locked: 1 / 2", 1, true) ~= nil, true)
+b:GetScript("OnClick")()
+eq("sort click records the locked slots", ns.lastSort and ns.lastSort.locked, 1)
+eq("sort click records where", ns.lastSort and ns.lastSort.where, "bags")
 io.write(string.format("sort: %d passed, %d failed\n", pass, fail))
