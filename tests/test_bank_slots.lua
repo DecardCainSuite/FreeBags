@@ -23,11 +23,11 @@ local function states()
     for k = 1, 4 do out[#out + 1] = ns.BankSlotState(k, false) end
     return table.concat(out, ",")
 end
-eq("nothing bought: the first slot is the free purchase", states(), "buy,locked,locked,locked")
-eq("first slot is not owned before the purchase", ns.BankOwned(1), false)
+eq("nothing bought: slot 1 is the base bank, slot 2 next", states(), "empty,buy,locked,locked")
+eq("slot 1 owned even with no purchase", ns.BankOwned(1), true)
 purchased = 1
-eq("after the free purchase: slot 1 owned and empty, slot 2 next", states(), "empty,buy,locked,locked")
-eq("slot 1 owned", ns.BankOwned(1), true)
+eq("count 1: slot 1 base, slot 2 next", states(), "empty,buy,locked,locked")
+eq("slot 2 not owned yet", ns.BankOwned(2), false)
 purchased = 3
 eq("three bought: 1-3 owned, 4 next", states(), "empty,empty,empty,buy")
 eq("a bag in an owned slot", ns.BankSlotState(2, true), "bag")
