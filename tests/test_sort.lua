@@ -38,4 +38,14 @@ eq("sortdiag reports the locked count", joined:find("bag slots locked: 1 / 2", 1
 b:GetScript("OnClick")()
 eq("sort click records the locked slots", ns.lastSort and ns.lastSort.locked, 1)
 eq("sort click records where", ns.lastSort and ns.lastSort.where, "bags")
+-- 0.6.2: after a sort, the diagnosis says whether the slots' order changed 2 s later
+local timers = {}
+C_Timer = { After = function(sec, fn) timers[#timers + 1] = fn end }
+local items = { [1] = 100, [2] = 200 }
+C_Container.GetContainerItemInfo = function(bag, slot) if bag == 0 and items[slot] then return { itemID = items[slot], isLocked = false } end return nil end
+C_Container.SortBags = function() items[1], items[2] = items[2], items[1] end
+b:GetScript("OnClick")()
+eq("order checked later, pending first", ns.lastSort.changed, "pending")
+for _, fn in ipairs(timers) do fn() end
+eq("order changed after the sort is reported", ns.lastSort.changed, "changed")
 io.write(string.format("sort: %d passed, %d failed\n", pass, fail))
