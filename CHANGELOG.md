@@ -1,3 +1,7 @@
+## Free Bags 0.5.0
+
+- **New item tally**: worn equipment counts in the new-item tally.
+
 ## Free Bags 0.4.2
 
 - **Lighter updates**: the item name is looked up only while you type a search, not for every slot on every redraw.
