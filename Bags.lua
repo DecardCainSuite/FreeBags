@@ -241,7 +241,8 @@ end
 local function QuietTemplate(btn)
     for _, k in ipairs({ "NewItemTexture", "BattlepayItemTexture" }) do
         local t = btn[k]
-        if type(t) == "table" and t.Hide then t:Hide() end
+        -- alpha 0 as well as Hide: the game may show the texture again on its own pass, which then stays invisible
+        if type(t) == "table" and t.Hide then if t.SetAlpha then t:SetAlpha(0) end; t:Hide() end
     end
     for _, k in ipairs({ "flashAnim", "newitemglowAnim" }) do
         local a = btn[k]
@@ -349,7 +350,13 @@ local function Fill(btn, p)
     -- item level on equipment
     local lvl = ""
     if p.itemLevel and info and info.hyperlink and C_Item.GetDetailedItemLevelInfo then
-        local _, _, _, _, _, _, _, _, equip, _, _, classID = C_Item.GetItemInfo(info.hyperlink)
+        -- GetItemInfoInstant answers without the item cache, so the level shows on the first layout too
+        local equip, classID
+        if C_Item.GetItemInfoInstant then
+            local _, _, _, eq, _, cid = C_Item.GetItemInfoInstant(info.hyperlink); equip, classID = eq, cid
+        else
+            local _, _, _, _, _, _, _, _, eq, _, _, cid = C_Item.GetItemInfo(info.hyperlink); equip, classID = eq, cid
+        end
         if ns.ShowsItemLevel(equip, classID) and (q or 0) >= (tonumber(p.levelQuality) or 1) then
             lvl = C_Item.GetDetailedItemLevelInfo(info.hyperlink) or ""
         end
@@ -708,8 +715,10 @@ local function BagSlot(bar, bag)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         local inv = InvID(bag)
-        if inv and GetInventoryItemTexture and GetInventoryItemTexture("player", inv) then GameTooltip:SetInventoryItem("player", inv)
-        else GameTooltip:AddLine(bag == 0 and "Backpack" or (self.reagent and "Reagent bag slot" or "Empty bag slot"), 1, 0.54, 0.24) end
+        -- pcall: a failing game call leaves the plain line below, never an error on hover
+        local shown = inv and GetInventoryItemTexture and GetInventoryItemTexture("player", inv)
+            and pcall(GameTooltip.SetInventoryItem, GameTooltip, "player", inv)
+        if not shown then GameTooltip:AddLine(bag == 0 and "Backpack" or (self.reagent and "Reagent bag slot" or "Empty bag slot"), 1, 0.54, 0.24) end
         local f, n = BagFree(bag)
         if n > 0 then GameTooltip:AddLine(string.format("%d / %d free", f, n), 0.8, 0.8, 0.8) end
         if bag ~= 0 then GameTooltip:AddLine("Drag a bag here to equip it; drag it out to take it off.", 0.5, 0.52, 0.56, true) end
@@ -768,6 +777,7 @@ local function SmallButton(parent, text, w)
     return b
 end
 
+local sortButtons = {}   -- every window's Sort button (greyed out in combat)
 local function Build(name, titleText, bags, onClose, onSort, onJunk)
     local w = CreateFrame("Frame", name, UIParent)
     w:SetFrameStrata("HIGH"); w:SetToplevel(true); w:EnableMouse(true); w:SetMovable(true); w:SetClampedToScreen(true)
@@ -821,6 +831,9 @@ local function Build(name, titleText, bags, onClose, onSort, onJunk)
         if InCombatLockdown() then ns.Print("not during a fight.") return end
         onSort()
     end)
+    -- greyed out during a fight (the click above still checks); see PLAYER_REGEN_* in the module below
+    sortButtons[#sortButtons + 1] = w.sortB
+    w.sortB:SetEnabled(not InCombatLockdown())
     -- grid and footer
     w.grid = CreateFrame("Frame", nil, w); w.grid:SetPoint("TOPLEFT", 10, -38)
     w.free = w:CreateFontString(nil, "OVERLAY"); UI.SetFont(w.free, 12); w.free:SetPoint("BOTTOMLEFT", 10, 12); w.free:SetTextColor(unpack(C.dim))
@@ -1071,7 +1084,11 @@ ns.Module("bags", function()
     ns.On("BANKFRAME_CLOSED", function() ns.Safe("bank", BankClosed) end)
     ns.On("MERCHANT_SHOW", function() atMerchant = true; ns.Safe("sell", SellJunk); Dirty() end)
     ns.On("MERCHANT_CLOSED", function() atMerchant = false; Dirty() end)
-    ns.On("PLAYER_REGEN_ENABLED", function() if pendingCombat then pendingCombat = false; Dirty() end end)
+    ns.On("PLAYER_REGEN_ENABLED", function()
+        for _, b in ipairs(sortButtons) do b:SetEnabled(true) end
+        if pendingCombat then pendingCombat = false; Dirty() end
+    end)
+    ns.On("PLAYER_REGEN_DISABLED", function() for _, b in ipairs(sortButtons) do b:SetEnabled(false) end end)
     ns.OnSetting(function() Place(win); Place(bankWin); Dirty() end)
 end)
 
