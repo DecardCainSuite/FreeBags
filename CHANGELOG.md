@@ -1,3 +1,9 @@
+## Unreleased
+
+- **Item level search**: type `ilvl>=600`, `ilvl<500`, `ilvl=580` or `ilvl:580-600` in the search box, alone or with a name or type; other items fade as usual.
+- **Deposit**: with the bank open, the Deposit button moves the bag items your search finds into the bank, one at a time. Nothing moves on its own.
+- **Alts**: a window that lists the items of your other characters (bags and bank, as of their last close), with a filter by name or type and a total per character. Read only; can be turned off in Options.
+
 ## Free Bags 0.5.0
 
 - **New item tally**: worn equipment counts in the new-item tally.
