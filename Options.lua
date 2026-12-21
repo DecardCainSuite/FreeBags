@@ -97,12 +97,14 @@ local function Build()
     c:Slider("Grey items opacity", Get("junkAlpha"), SetNum("junkAlpha"), { lo = 0.2, hi = 1, step = 0.05, min = 0, max = 1 })
     c:Section("Search")
     c:Slider("Other items' opacity", Get("searchAlpha"), SetNum("searchAlpha"), { lo = 0, hi = 0.8, step = 0.05, min = 0, max = 1 })
+    c:Hint("Type a name or a type, and/or an item level: ilvl>=600, ilvl<500, ilvl=580, ilvl:580-600. The bank's Deposit button moves what the search finds.", true)
 
     -- ---------------------------------------------------------------- Bank & vendor
     c = kit:Column(pages.bank)
     c:Section("Bank")
     c:Switch("Free Bags window for the bank", Get("bank"), Set("bank"))
     c:Slider("Bank columns", Get("bankColumns"), SetInt("bankColumns"), { lo = 8, hi = 28, step = 1, min = 4, max = 40 })
+    c:Switch("Keep this character's items for the Alts window", Get("altsSnapshot"), Set("altsSnapshot"))
     c:Hint("At a banker, the bank opens in a Free Bags window (with search and sort) next to your bags; closing it closes the bank. Turn it off to keep the game's bank window.", true)
 
     c = kit:Column(pages.vendor)

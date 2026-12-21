@@ -21,5 +21,6 @@ Libs\LibFreeLayout-1.0\LibFreeLayout-1.0.lua
 Defaults.lua
 Core.lua
 Bags.lua
+Alts.lua
 Options.lua
 Minimap.lua

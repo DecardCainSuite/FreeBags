@@ -71,6 +71,7 @@ date = os.date
 C_Timer = { After = function(_, fn) TIMERS = TIMERS or {}; table.insert(TIMERS, fn) end, NewTicker = function() return {} end }
 C_ChatInfo = { InChatMessagingLockdown = function() return LOCKDOWN or false end }
 UnitName = function() return "Decard" end
+UnitClass = function() return "Mage", "MAGE" end
 GetRealmName = function() return "CAMWOW EU4 Realm 2 PvP" end
 UnitXP = function() return XP or 100 end
 UnitXPMax = function() return XPMAX or 1000 end

@@ -47,5 +47,6 @@ ns.DEFAULTS = {
     bankColumns = 14,
     bankPos = nil,
     sellJunk = false,        -- sell grey items when a vendor opens
+    altsSnapshot = true,     -- 0.5.1: this character's bags and bank are kept (item IDs and counts) for the Alts window
     previewWithOptions = true, -- the bags open beside the options: a live preview with your own items
 }

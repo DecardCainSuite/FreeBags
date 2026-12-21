@@ -52,13 +52,51 @@ function ns.BankList()
 end
 
 -- ------------------------------------------------------------ pure helpers
--- does an item match the search? (name or type, case-insensitive; empty query matches all)
-function ns.Matches(q, name, kind)
-    if not q or q == "" then return true end
-    q = q:lower()
-    if name and name:lower():find(q, 1, true) then return true end
-    if kind and kind:lower():find(q, 1, true) then return true end
+-- 0.5.1: the search box reads two things. Item-level operators (ilvl>=600, ilvl<500, ilvl=580, ilvl:580-600, the
+-- range inclusive; several apply together) and the rest, which is the name or type text. Returns
+-- { text = "lowercase text, trimmed", ilvl = true when an operator was read, lo = lowest level or nil, hi = highest or nil }
+function ns.ParseQuery(q)
+    local low = (q or ""):lower()
+    local out = { ilvl = false }
+    local function bound(l, h)
+        out.ilvl = true
+        if l and (out.lo == nil or l > out.lo) then out.lo = l end
+        if h and (out.hi == nil or h < out.hi) then out.hi = h end
+    end
+    -- ranges first, so that "ilvl:580-600" is not read as "ilvl:580"
+    low = low:gsub("ilvl%s*:%s*(%d+)%s*%-%s*(%d+)", function(a, b)
+        a, b = tonumber(a), tonumber(b)
+        if a > b then a, b = b, a end
+        bound(a, b); return " "
+    end)
+    low = low:gsub("ilvl%s*>=%s*(%d+)", function(a) bound(tonumber(a), nil); return " " end)
+    low = low:gsub("ilvl%s*<=%s*(%d+)", function(a) bound(nil, tonumber(a)); return " " end)
+    low = low:gsub("ilvl%s*>%s*(%d+)", function(a) bound(tonumber(a) + 1, nil); return " " end)
+    low = low:gsub("ilvl%s*<%s*(%d+)", function(a) bound(nil, tonumber(a) - 1); return " " end)
+    low = low:gsub("ilvl%s*[:=]%s*(%d+)", function(a) a = tonumber(a); bound(a, a); return " " end)
+    out.text = low:gsub("%s+", " "):match("^%s*(.-)%s*$")
+    return out
+end
+-- does an item match the search? name or type text (case-insensitive) and, when the query has an item-level
+-- operator, the item's level (ilvl: nil when unknown, never matches). An empty query matches all.
+function ns.Matches(q, name, kind, ilvl)
+    local f = ns.ParseQuery(q)
+    if f.text == "" and not f.ilvl then return true end
+    if f.ilvl then
+        if type(ilvl) ~= "number" or (f.lo and ilvl < f.lo) or (f.hi and ilvl > f.hi) then return false end
+    end
+    if f.text == "" then return true end
+    name, kind = ns.Str(name), ns.Str(kind)   -- secret values are never compared
+    if name and name:lower():find(f.text, 1, true) then return true end
+    if kind and kind:lower():find(f.text, 1, true) then return true end
     return false
+end
+-- the item's level from its link: nil when unknown or secret (never compared or printed then)
+function ns.ItemLevelOf(link)
+    if not link or not (C_Item and C_Item.GetDetailedItemLevelInfo) then return nil end
+    local ok, v = pcall(C_Item.GetDetailedItemLevelInfo, link)
+    if not ok or ns.IsSecret(v) or type(v) ~= "number" then return nil end
+    return v
 end
 -- grid position of the i-th slot (1-based) -> x, y offsets
 function ns.SlotXY(i, cols, size, gap)
@@ -323,10 +361,12 @@ local function Fill(btn, p)
     -- search and junk
     local alpha = 1
     if info then
-        -- the item name is only needed while a search is typed
-        local name, kind
-        if query ~= "" then name, _, _, _, _, kind = C_Item.GetItemInfo(info.hyperlink or "") end
-        if not ns.Matches(query, name, kind) then alpha = tonumber(p.searchAlpha) or 0.2
+        -- the item name (and level, with an ilvl operator) is only needed while a search is typed
+        local name, kind, lvl
+        local f = ns.ParseQuery(query)
+        if f.text ~= "" then name, _, _, _, _, kind = C_Item.GetItemInfo(info.hyperlink or "") end
+        if f.ilvl then lvl = ns.ItemLevelOf(info.hyperlink) end
+        if not ns.Matches(query, name, kind, lvl) then alpha = tonumber(p.searchAlpha) or 0.2
         elseif p.junkDim and q == 0 then alpha = tonumber(p.junkAlpha) or 0.55 end
     end
     btn:SetAlpha(alpha)
@@ -857,11 +897,60 @@ local function BankOpened()
     ns.ShowBags()
     Place(bankWin)
     bankWin:Show()
+    if win and win.depositB then win.depositB:Show() end   -- 0.5.1
 end
 local function BankClosed()
     if bankWin then bankWin:Hide() end
     if BankFrame and bankWin and bankWin.gameParent then BankFrame:SetParent(bankWin.gameParent) end
+    if win and win.depositB then win.depositB:Hide() end
+    if ns.SaveBank then ns.Safe("snapshot", ns.SaveBank) end   -- 0.5.1: this character's bank, for the Alts view
 end
+
+-- ------------------------------------------------------------ 0.5.1: deposit into the bank
+-- With the bank open, the Deposit button puts into the bank the bag items that the search box finds (a name, a
+-- type, or ilvl>=600). Nothing moves on its own: a press starts it; one item every 0.25 s, out of combat only.
+-- The game's own bag-use action moves an item into the open bank (the same call the grey-item sale uses).
+local depositing = false
+local function Deposit()
+    if depositing then return end
+    if InCombatLockdown() then ns.Print("not during a fight.") return end
+    if not (bankWin and bankWin:IsShown()) then ns.Print("open the bank first.") return end
+    if (query or ""):match("^%s*$") then
+        ns.Print("type a search first (a name, a type or ilvl>=600): the items it finds go to the bank.") return
+    end
+    local list = {}
+    for _, bag in ipairs(BagList()) do
+        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.hyperlink and not info.isLocked then
+                local name, _, _, _, _, kind = C_Item.GetItemInfo(info.hyperlink)
+                if ns.Matches(query, name, kind, ns.ItemLevelOf(info.hyperlink)) then
+                    list[#list + 1] = { bag = bag, slot = slot, id = info.itemID }
+                end
+            end
+        end
+    end
+    if #list == 0 then ns.Print("no item in your bags matches \"" .. query .. "\".") return end
+    ns.Print("depositing " .. #list .. " item" .. (#list > 1 and "s" or "") .. " in the bank.")
+    depositing = true
+    local i = 0
+    local function Step()
+        i = i + 1
+        local it = list[i]
+        if not it then depositing = false; return end
+        if InCombatLockdown() or not (bankWin and bankWin:IsShown()) then
+            depositing = false; ns.Print("deposit stopped.") return
+        end
+        -- the slot may have changed since the list was made: move only the same item, not locked
+        local info = C_Container.GetContainerItemInfo(it.bag, it.slot)
+        if info and not ns.IsSecret(info.itemID) and info.itemID == it.id and not info.isLocked then
+            C_Container.UseContainerItem(it.bag, it.slot)
+        end
+        C_Timer.After(0.25, Step)
+    end
+    Step()
+end
+ns.Deposit = Deposit
 
 -- ------------------------------------------------------------ selling grey items
 -- pure: total value of the grey items in a list of { quality, price, count }
@@ -949,6 +1038,16 @@ ns.Module("bags", function()
     if P().bankPosV ~= 2 then P().bankPos = nil; P().bankPosV = 2 end
     -- the bags' contents may not be known at login yet: the "new" baseline is taken a little later
     if C_Timer and C_Timer.After then C_Timer.After(5, function() ns.TakeBaseline() end) else ns.TakeBaseline() end
+    -- 0.5.1: footer buttons: Deposit (shown only while the bank is open) and Alts (the other characters' items)
+    win.depositB = SmallButton(win, "Deposit", 70)
+    win.depositB:SetPoint("BOTTOM", win, "BOTTOM", -40, 12)
+    win.depositB:SetScript("OnClick", function() ns.Safe("deposit", Deposit) end)
+    win.depositB:Hide()
+    win.altsB = SmallButton(win, "Alts", 56)
+    win.altsB:SetPoint("BOTTOM", win, "BOTTOM", 40, 12)
+    win.altsB:SetScript("OnClick", function() if ns.ToggleAlts then ns.ToggleAlts() end end)
+    -- 0.5.1: this character's bags are kept for the Alts view when the window closes
+    win:HookScript("OnHide", function() if ns.SaveBags then ns.Safe("snapshot", ns.SaveBags) end end)
     if P().enabled then TakeOver(); takenOver = true end
     -- bursts of bag events (looting, selling, cooldowns) draw once on the next frames, not once per event
     local dirtyQueued = false
