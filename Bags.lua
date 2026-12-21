@@ -493,10 +493,13 @@ local function Fill(btn, p)
 end
 
 local BagFree   -- defined with the bag buttons below
+local Place   -- defined below the layout; the layout re-anchors the bank window
 local function Layout(w)
     if not w then return end
     local p = P()
     local isBank = w == bankWin
+    -- 0.6.2: the top-left corner is kept when the height changes (hiding a bank bag must not move the window)
+    local wasShown, oldL, oldT = w:IsShown(), w:GetLeft(), w:GetTop()
     local cols = tonumber(isBank and p.bankColumns or p.columns) or 12
     local size, gap = tonumber(p.slotSize) or 36, tonumber(p.spacing) or 4
     local pad = tonumber(p.padding) or 10
@@ -658,6 +661,16 @@ local function Layout(w)
     if not isBank and KR and not p.showKeyring then
         for slot = 1, 98 do local b = slots[KR * 100 + slot]; if b then b:Hide() else break end end
     end
+    -- 0.6.2: a slot button left over from a bag that is hidden now, or not in this window, must not stay on screen
+    local shownKeys = {}
+    for _, sec in ipairs(sections) do
+        for _, bag in ipairs(sec.bags or {}) do
+            for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do shownKeys[bag * 100 + slot] = true end
+        end
+    end
+    for key, btn in pairs(slots) do
+        if btn.fbBank == isBank and not shownKeys[key] and btn:IsShown() then btn:Hide() end
+    end
     local rowsN = math.max(1, math.ceil(i / cols))
     local usedCols = math.min(cols, math.max(i, 1))
     if not p.hideEmpty then usedCols = cols end
@@ -673,11 +686,11 @@ local function Layout(w)
         end
     end
     local foot = (p.showFree ~= false or p.showMoney ~= false) and 40 or pad
-    -- 0.6.0: the bank's bag slots and the purchase button, a band above the footer
+    -- 0.6.2: the bank's bag slots and the purchase button sit under the header, as the bags' band does
     if isBank and w.bankBar then
-        w.bankBar:ClearAllPoints(); w.bankBar:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", pad, foot)
+        w.bankBar:ClearAllPoints(); w.bankBar:SetPoint("TOPLEFT", w, "TOPLEFT", pad, -head)
         ns.UpdateBankBar(w.bankBar)
-        foot = foot + w.bankBar:GetHeight() + 6
+        head = head + w.bankBar:GetHeight() + 6
     end
     -- 0.6.0: the Deposit button reads what it will move
     if w == win and w.depositB and w.depositB.text then w.depositB.text:SetText(ns.DepositLabel()) end
@@ -716,11 +729,22 @@ local function Layout(w)
         end
     end
     w:SetScale(tonumber(p.scale) or 1)
+    if isBank and wasShown and oldL and oldT then
+        local sc = w:GetScale()
+        local sh = UIParent:GetHeight() / sc
+        local newX, newY = oldL, oldT - sh
+        local cur = p.bankPos
+        if not (cur and cur.corner == "TOPLEFT" and cur.x == math.floor(newX + 0.5) and cur.y == math.floor(newY + 0.5)) then
+            p.bankPos = { corner = "TOPLEFT", x = math.floor(newX + 0.5), y = math.floor(newY + 0.5) }
+            p.bankPosV = 2
+            Place(w)
+        end
+    end
 end
 ns.LayoutBags = function() Layout(win); if bankWin and bankWin:IsShown() then Layout(bankWin) end end
 
 -- ------------------------------------------------------------ window
-local function Place(w)
+Place = function(w)
     local p = P()
     local posKey = w == bankWin and "bankPos" or "pos"
     local pos = p[posKey]
@@ -1151,29 +1175,78 @@ function ns.SetupBankBuy(btn)
     return true
 end
 
+-- 0.6.2: the bank bag slots. Slot k is bank tab k: the game counts the purchased tabs (FetchNumPurchasedBankTabs), so
+-- slot k is bought when k <= that count, and the next slot (count + 1) is the one Buy bag slot buys (the first one is
+-- free: it is the slot the game gives first, not a slot we already own). Later slots are locked.
+local function BankOwned(k)
+    local n = BankPurchased()
+    if n == nil then return k == 1 end   -- the client does not say: only the first slot is assumed
+    return k <= n
+end
+local function BankNext(k)
+    local n = BankPurchased()
+    return n ~= nil and k == n + 1
+end
+-- state of slot k: "bag" (bought, holds a bag), "empty" (bought, free), "buy" (the next one to buy), "locked"
+local function BankSlotState(k, hasBag)
+    if BankOwned(k) then return hasBag and "bag" or "empty" end
+    if BankNext(k) then return "buy" end
+    return "locked"
+end
+ns.BankOwned, ns.BankSlotState = BankOwned, BankSlotState
+local function BankBagHas(k)
+    local CBT = Enum and Enum.BagIndex and Enum.BagIndex.Characterbanktab
+    if not (CBT and ItemLocation and C_Item and C_Item.DoesItemExist) then return false, nil end
+    local ok, loc = pcall(ItemLocation.CreateFromBagAndSlot, ItemLocation, CBT, k)
+    if not (ok and loc) then return false, nil end
+    local okE, has = pcall(C_Item.DoesItemExist, loc)
+    if not (okE and has) then return false, nil end
+    local okI, t = pcall(C_Item.GetItemIcon, loc)
+    return true, (okI and t) or nil
+end
+
 local function BankBagSlot(bar, k)
     local b = CreateFrame("Button", nil, bar)
     b:SetSize(28, 28)
     b:RegisterForClicks("LeftButtonUp")
+    b:RegisterForDrag("LeftButton")
     local bd = b:CreateTexture(nil, "BACKGROUND"); bd:SetAllPoints(); bd:SetColorTexture(0, 0, 0, 1)
+    b.state = b:CreateTexture(nil, "BORDER"); b.state:SetPoint("TOPLEFT", 1, -1); b.state:SetPoint("BOTTOMRIGHT", -1, 1)
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetPoint("TOPLEFT", 1, -1); b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
     b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 1, 1, 0.15)
     b.k = k
-    local function Owned() return k == 1 or (BankPurchased() and k <= BankPurchased()) end
+    -- the bag in the slot can be taken out and another put in: drag it out, or drop one on the slot (as the game does)
+    local CBT = function() return Enum and Enum.BagIndex and Enum.BagIndex.Characterbanktab end
+    b:SetScript("OnDragStart", function()
+        if InCombatLockdown() or not BankOwned(k) then return end
+        local CB = CBT(); if CB then C_Container.PickupContainerItem(CB, k) end
+    end)
+    b:SetScript("OnReceiveDrag", function()
+        if InCombatLockdown() or not BankOwned(k) then return end
+        local CB = CBT(); if CB then C_Container.PickupContainerItem(CB, k) end
+    end)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine(k == 1 and "Base bank" or ("Bank bag " .. (k - 1)), 1, 0.54, 0.24)
-        local owned = Owned()
-        GameTooltip:AddLine(owned and "Bought" or "Not bought yet: Buy bag slot buys the next one.", 0.8, 0.8, 0.8, true)
-        if owned then
+        GameTooltip:AddLine("Bank bag slot " .. k, 1, 0.54, 0.24)
+        local st = BankSlotState(k, (BankBagHas(k)))
+        if st == "bag" then
+            GameTooltip:AddLine("Bought, holds a bag. Drag it out to take it off.", 0.8, 0.8, 0.8, true)
             GameTooltip:AddLine(ns.bankHidden[k] and "Click to show its items here." or "Click to hide its items here.", 0.5, 0.52, 0.56, true)
+        elseif st == "empty" then
+            GameTooltip:AddLine("Bought, empty. Drop a bag here.", 0.8, 0.8, 0.8, true)
+        elseif st == "buy" then
+            local cost = BankCost()
+            GameTooltip:AddLine("Next to buy" .. (cost and (": " .. ns.MoneyText(cost)) or "") .. ". Use Buy bag slot.", 0.8, 0.8, 0.8, true)
+        else
+            GameTooltip:AddLine("Locked: buy the slots before it first.", 0.8, 0.8, 0.8, true)
         end
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b:SetScript("OnClick", function()
-        if not Owned() then return end
+        if GetCursorInfo and GetCursorInfo() then return end   -- an item in hand: the drop is handled above
+        if not BankOwned(k) then return end
         ns.bankHidden[k] = not ns.bankHidden[k] or nil
         ns.LayoutBags()
     end)
@@ -1204,28 +1277,28 @@ local function BuildBankBar(w)
     return bar
 end
 
+-- colours of the slot states: bought and empty, bought with a bag, next to buy, locked
+local STATE_COLOR = {
+    empty  = { 0.145, 0.151, 0.170, 1 },
+    bag    = { 0.070, 0.074, 0.085, 1 },
+    buy    = { 1.000, 0.540, 0.240, 0.45 },
+    locked = { 0.030, 0.032, 0.040, 1 },
+}
 function ns.UpdateBankBar(bar)
-    local owned = BankPurchased()
-    local CBT = Enum and Enum.BagIndex and Enum.BagIndex.Characterbanktab
+    local n = BankPurchased()
     local x = 4
     for k, s in ipairs(bar.slots) do
         s:ClearAllPoints(); s:SetPoint("LEFT", bar, "LEFT", x, 0); x = x + 30
-        local isOwned = k == 1 or (owned and k <= owned)
-        local tex = EMPTY_BAG
-        if k > 1 and CBT and ItemLocation then
-            -- the bag's own item (its icon), when the bag is in its slot
-            local ok, loc = pcall(function() return ItemLocation:CreateFromBagAndSlot(CBT, k) end)
-            if ok and loc then
-                local okE, has = pcall(C_Item.DoesItemExist, loc)
-                if okE and has then
-                    local okI, t = pcall(C_Item.GetItemIcon, loc)
-                    if okI and t then tex = t end
-                end
-            end
-        elseif k == 1 then tex = BACKPACK
-        end
-        s.icon:SetTexture(tex)
-        s.icon:SetDesaturated(not isOwned)
+        local hasBag, icon = BankBagHas(k)
+        local st = BankSlotState(k, hasBag)
+        local c = STATE_COLOR[st]
+        s.state:SetColorTexture(c[1], c[2], c[3], c[4])
+        if st == "bag" and icon then s.icon:SetTexture(icon); s.icon:SetDesaturated(false)
+        elseif st == "bag" then s.icon:SetTexture(EMPTY_BAG); s.icon:SetDesaturated(false)
+        elseif st == "empty" then s.icon:SetTexture(EMPTY_BAG); s.icon:SetDesaturated(false)
+        elseif st == "buy" then s.icon:SetTexture(EMPTY_BAG); s.icon:SetDesaturated(true)
+        else s.icon:SetTexture(EMPTY_BAG); s.icon:SetDesaturated(true) end
+        s.icon:SetAlpha(st == "locked" and 0.25 or (st == "buy" and 0.6 or 1))
         s:SetAlpha(ns.bankHidden[k] and 0.35 or 1)
     end
     local buy = bar.buy
