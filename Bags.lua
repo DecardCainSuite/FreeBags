@@ -119,19 +119,41 @@ function ns.SortDiag()
     local s = ns.lastSort
     if s then
         ns.Print("  last sort click: " .. s.where .. " · " .. s.when .. " · locked seen " .. s.locked .. " / " .. s.total ..
-            " · " .. s.result)
+            " · " .. s.result .. " · contents order " .. tostring(s.changed) .. " 2 s later")
     else
         ns.Print("  last sort click: none this session")
     end
 end
 
--- Sorts through the client's own function, recording what was locked when the click was made
+-- What is in each slot, in order (item IDs only): compared before and after a sort to tell whether the order changed
+local function Fingerprint(list)
+    local parts = {}
+    for _, bag in ipairs(list) do
+        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            parts[#parts + 1] = info and tostring(info.itemID or info.hyperlink or "?") or "-"
+        end
+    end
+    return table.concat(parts, ",")
+end
+
+-- Sorts through the client's own function, recording what was locked when the click was made, and whether the
+-- slots' contents changed order a moment later ("changed" / "unchanged"; "unknown" when no timer is available).
 local function RunSort(where, list, fn)
     local locked, total = CountLocked(list)
+    local before = Fingerprint(list)
     local ok, err = pcall(fn)
-    ns.lastSort = { where = where, when = date and date("%H:%M:%S") or "?", locked = locked, total = total,
-                    result = ok and "called the client's sort" or ("error: " .. tostring(err)) }
-    if not ok then error(err, 0) end
+    local rec = { where = where, when = date and date("%H:%M:%S") or "?", locked = locked, total = total,
+                  result = ok and "called the client's sort" or ("error: " .. tostring(err)), changed = "pending" }
+    ns.lastSort = rec
+    if not ok then rec.changed = "unknown"; error(err, 0) end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(2, function()
+            rec.changed = (Fingerprint(list) ~= before) and "changed" or "unchanged"
+        end)
+    else
+        rec.changed = "unknown"
+    end
 end
 ns.RunSort = RunSort
 
