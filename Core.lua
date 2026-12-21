@@ -126,8 +126,9 @@ SlashCmdList.FREEBAGS = function(msg)
         if #e == 0 then ns.Print("no error recorded.") return end
         for _, x in ipairs(e) do ns.Print(string.format("%s x%d %s: %s", x.time or "", x.count or 1, x.where, x.msg)) end
     elseif msg == "options" then if ns.Toggle then ns.Toggle() end return
+    elseif msg == "banks" then if ns.BankDiag then ns.BankDiag() end   -- 0.6.0: the bank containers and the keyring's ID
     elseif msg == "help" or msg == "?" then
-        ns.Print("/fbags = open the bags · /fbags options · /fbags errors")
+        ns.Print("/fbags = open the bags · /fbags options · /fbags errors · /fbags banks (diagnosis)")
     elseif ns.ToggleBags then ns.ToggleBags() end
 end
 function FreeBags_Toggle() if ns.Toggle then ns.Toggle() end end

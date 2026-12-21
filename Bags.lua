@@ -36,19 +36,43 @@ local function BagList()
 end
 ns.BagList = BagList
 
--- pure-ish: bank containers the client knows (only those with slots are drawn)
+-- 0.6.0: Forever's bank is the base bank plus up to eight bank bags, each one a Characterbanktab container
+-- (ElvUI: tab 1 = the base bank, tabs 2-9 = the bank bags; 6 to 14 when the client names no ID). The keyring and
+-- the reagent bag are never bank containers: 0.5.x listed them, so the keys showed in the bank window.
+-- Pure apart from reading the client's IDs. Returns the 9 tab IDs in order (nil-free).
+function ns.BankTabIDs()
+    local E = Enum and Enum.BagIndex or {}
+    local out = {}
+    for k = 1, 9 do out[k] = E["CharacterBankTab_" .. k] or (5 + k) end
+    return out
+end
 function ns.BankList()
     local E = Enum and Enum.BagIndex or {}
     local out, seen = {}, {}
-    local function add(id) if id and not seen[id] then seen[id] = true; out[#out + 1] = id end end
-    add(E.Bank or BANK_CONTAINER or -1)
-    local n = NUM_BANKBAGSLOTS or 7
-    for i = 1, n do
-        if E["BankBag_" .. i] then add(E["BankBag_" .. i])
-        elseif not E.ReagentBag and not E.CharacterBankTab_1 then add((NUM_BAG_SLOTS or 4) + i) end
+    local function add(id)
+        if id == nil or seen[id] or id == E.Keyring or id == E.ReagentBag then return end
+        seen[id] = true; out[#out + 1] = id
     end
-    for i = 1, 9 do add(E["CharacterBankTab_" .. i]) end   -- missing tabs are nil and skipped
+    add(E.Bank or BANK_CONTAINER or -1)
+    for k, id in ipairs(ns.BankTabIDs()) do
+        -- a bank bag the character has not bought (or a tab the client does not show) has no slots: skipped
+        if not (ns.bankHidden and ns.bankHidden[k]) then add(id) end
+    end
     return out
+end
+
+-- 0.6.0: a diagnosis for the developer (/fbags banks): the bank containers and the keyring's ID as the client gives them
+function ns.BankDiag()
+    local E = Enum and Enum.BagIndex or {}
+    ns.Print("keyring ID = " .. tostring(E.Keyring) .. " · reagent bag ID = " .. tostring(E.ReagentBag) .. " · Bank ID = " .. tostring(E.Bank or BANK_CONTAINER))
+    local ids = { E.Bank or BANK_CONTAINER or -1 }
+    for _, id in ipairs(ns.BankTabIDs()) do ids[#ids + 1] = id end
+    for _, id in ipairs(ids) do
+        ns.Print("  container " .. tostring(id) .. ": " .. (C_Container.GetContainerNumSlots(id) or 0) .. " slots" ..
+            (id == E.Keyring and "  (keyring, excluded)" or ""))
+    end
+    local n = C_Container.GetContainerNumSlots(E.Keyring or -2) or 0
+    ns.Print("  keyring slots: " .. n)
 end
 
 -- ------------------------------------------------------------ pure helpers
@@ -559,10 +583,18 @@ local function Layout(w)
         end
     end
     local foot = (p.showFree ~= false or p.showMoney ~= false) and 40 or pad
+    -- 0.6.0: the bank's bag slots and the purchase button, a band above the footer
+    if isBank and w.bankBar then
+        w.bankBar:ClearAllPoints(); w.bankBar:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", pad, foot)
+        ns.UpdateBankBar(w.bankBar)
+        foot = foot + w.bankBar:GetHeight() + 6
+    end
+    -- 0.6.0: the Deposit button reads what it will move
+    if w == win and w.depositB and w.depositB.text then w.depositB.text:SetText(ns.DepositLabel()) end
     w.grid:ClearAllPoints(); w.grid:SetPoint("TOPLEFT", pad, -head)
     w.grid:SetSize(usedCols * (size + gap) - gap, rowsN * (size + gap) - gap + extra)
     -- w:SetSize(math.max(w.grid:GetWidth() + 2 * pad, 300), w.grid:GetHeight() + head + foot)   -- 0.3.0
-    local minW = isBank and 300 or 420          -- 0.3.1: room for the header's buttons
+    local minW = isBank and 440 or 420          -- 0.3.1: room for the header's buttons (0.6.0: the bank's band)
     w:SetSize(math.max(w.grid:GetWidth() + 2 * pad, minW), w.grid:GetHeight() + head + foot)
     -- the search box takes what the buttons leave
     if w.search and w.rightW then w.search:SetWidth(math.max(80, math.min(220, w:GetWidth() - 64 - w.rightW - 10))) end
@@ -772,6 +804,7 @@ local function SmallButton(parent, text, w)
     local b = CreateFrame("Button", nil, parent); b:SetSize(w, 22)
     local bg = b:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(unpack(C.control))
     local t = b:CreateFontString(nil, "OVERLAY"); UI.SetFont(t, 12); t:SetPoint("CENTER"); t:SetText(text); t:SetTextColor(unpack(C.text))
+    b.text = t   -- 0.6.0: the Deposit button's label changes with the search
     b:SetScript("OnEnter", function() bg:SetColorTexture(unpack(C.hover)) end)
     b:SetScript("OnLeave", function() bg:SetColorTexture(unpack(C.control)) end)
     return b
@@ -909,6 +942,7 @@ local function BankOpened()
     end
     ns.ShowBags()
     Place(bankWin)
+    if bankWin.bankBar then ns.SetupBankBuy(bankWin.bankBar.buy) end   -- 0.6.0: the game's purchase button may exist only now
     bankWin:Show()
     if win and win.depositB then win.depositB:Show() end   -- 0.5.1
 end
@@ -923,28 +957,46 @@ end
 -- With the bank open, the Deposit button puts into the bank the bag items that the search box finds (a name, a
 -- type, or ilvl>=600). Nothing moves on its own: a press starts it; one item every 0.25 s, out of combat only.
 -- The game's own bag-use action moves an item into the open bank (the same call the grey-item sale uses).
+-- 0.6.0: with no search, the button is "Deposit Reagents" and moves the reagents of the bags (classes Reagent and
+-- Trade goods); with a search it reads "Deposit <search>" and moves what the search finds, as before.
+function ns.IsReagentClass(classID)
+    local R = Enum and Enum.ItemClass
+    return classID ~= nil and (classID == ((R and R.Reagent) or 5) or classID == ((R and R.Tradegoods) or 7))
+end
+function ns.DepositLabel()
+    local q = (query or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if q == "" then return "Deposit Reagents" end
+    if #q > 14 then q = q:sub(1, 13) .. "…" end
+    return "Deposit " .. q
+end
+
 local depositing = false
 local function Deposit()
     if depositing then return end
     if InCombatLockdown() then ns.Print("not during a fight.") return end
     if not (bankWin and bankWin:IsShown()) then ns.Print("open the bank first.") return end
-    if (query or ""):match("^%s*$") then
-        ns.Print("type a search first (a name, a type or ilvl>=600): the items it finds go to the bank.") return
-    end
+    local reagents = (query or ""):match("^%s*$") ~= nil
     local list = {}
     for _, bag in ipairs(BagList()) do
         for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info and info.hyperlink and not info.isLocked then
-                local name, _, _, _, _, kind = C_Item.GetItemInfo(info.hyperlink)
-                if ns.Matches(query, name, kind, ns.ItemLevelOf(info.hyperlink)) then
-                    list[#list + 1] = { bag = bag, slot = slot, id = info.itemID }
-                end
+                local name, _, _, _, _, kind, _, _, _, _, _, classID = C_Item.GetItemInfo(info.hyperlink)
+                local ok
+                if reagents then
+                    -- GetItemInfoInstant answers without the item cache: the class is known on the first press too
+                    if classID == nil and C_Item.GetItemInfoInstant then classID = select(6, C_Item.GetItemInfoInstant(info.hyperlink)) end
+                    ok = ns.IsReagentClass(classID)
+                else ok = ns.Matches(query, name, kind, ns.ItemLevelOf(info.hyperlink)) end
+                if ok then list[#list + 1] = { bag = bag, slot = slot, id = info.itemID } end
             end
         end
     end
-    if #list == 0 then ns.Print("no item in your bags matches \"" .. query .. "\".") return end
-    ns.Print("depositing " .. #list .. " item" .. (#list > 1 and "s" or "") .. " in the bank.")
+    if #list == 0 then
+        ns.Print(reagents and "no reagent in your bags." or ("no item in your bags matches \"" .. query .. "\"."))
+        return
+    end
+    ns.Print("depositing " .. #list .. " " .. (reagents and "reagent" or "item") .. (#list > 1 and "s" or "") .. " in the bank.")
     depositing = true
     local i = 0
     local function Step()
@@ -964,6 +1016,135 @@ local function Deposit()
     Step()
 end
 ns.Deposit = Deposit
+
+-- ------------------------------------------------------------ 0.6.0: the bank's bag slots and the purchase
+-- Forever's bank bags are slots of the Characterbanktab container (ElvUI reads them the same way): slot 1 is the base
+-- bank, slots 2-9 are the bank bags, bought one at a time. The game's own purchase button is the one that buys:
+-- our button is a secure click that forwards to it (as ElvUI does), so the cost and the confirmation stay the game's.
+-- Nothing here is shown when the client lacks these calls.
+ns.bankHidden = ns.bankHidden or {}   -- session only: a bank bag hidden from our bank window (click its slot)
+local function BankType() return Enum and Enum.BankType and Enum.BankType.Character end
+local function BankPurchased()
+    local bt = BankType()
+    if not (bt and C_Bank and C_Bank.FetchNumPurchasedBankTabs) then return nil end
+    local ok, n = pcall(C_Bank.FetchNumPurchasedBankTabs, bt)
+    return ok and tonumber(n) or nil
+end
+local function BankCanBuy()
+    local bt = BankType()
+    if not (bt and C_Bank and C_Bank.CanPurchaseBankTab) then return false end
+    local ok, v = pcall(C_Bank.CanPurchaseBankTab, bt)
+    return ok and v and true or false
+end
+local function BankCost()
+    local bt = BankType()
+    if not (bt and C_Bank and C_Bank.FetchNextPurchasableBankTabData) then return nil end
+    local ok, d = pcall(C_Bank.FetchNextPurchasableBankTabData, bt)
+    return ok and type(d) == "table" and tonumber(d.tabCost) or nil
+end
+local function NativePurchaseButton()
+    local panel = _G.BankPanel
+    local prompt = panel and panel.PurchasePrompt
+    local cost = prompt and prompt.TabCostFrame
+    return cost and cost.PurchaseButton
+end
+-- point the secure button at the game's purchase button (out of combat only; tried again each time the bank opens)
+function ns.SetupBankBuy(btn)
+    if not btn or InCombatLockdown() then return false end
+    local native = NativePurchaseButton()
+    if not native then return false end
+    btn:SetAttribute("type", "click")
+    btn:SetAttribute("clickbutton", native)
+    btn:RegisterForClicks("AnyUp", "AnyDown")
+    return true
+end
+
+local function BankBagSlot(bar, k)
+    local b = CreateFrame("Button", nil, bar)
+    b:SetSize(28, 28)
+    b:RegisterForClicks("LeftButtonUp")
+    local bd = b:CreateTexture(nil, "BACKGROUND"); bd:SetAllPoints(); bd:SetColorTexture(0, 0, 0, 1)
+    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetPoint("TOPLEFT", 1, -1); b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 1, 1, 0.15)
+    b.k = k
+    local function Owned() return k == 1 or (BankPurchased() and k <= BankPurchased()) end
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(k == 1 and "Base bank" or ("Bank bag " .. (k - 1)), 1, 0.54, 0.24)
+        local owned = Owned()
+        GameTooltip:AddLine(owned and "Bought" or "Not bought yet: Buy bag slot buys the next one.", 0.8, 0.8, 0.8, true)
+        if owned then
+            GameTooltip:AddLine(ns.bankHidden[k] and "Click to show its items here." or "Click to hide its items here.", 0.5, 0.52, 0.56, true)
+        end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnClick", function()
+        if not Owned() then return end
+        ns.bankHidden[k] = not ns.bankHidden[k] or nil
+        ns.LayoutBags()
+    end)
+    return b
+end
+
+local function BuildBankBar(w)
+    local bar = CreateFrame("Frame", nil, w)
+    bar:SetSize(420, 32)
+    local bg = bar:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(unpack(C.panel))
+    bar.slots = {}
+    for k = 1, 9 do bar.slots[k] = BankBagSlot(bar, k) end
+    local buy = CreateFrame("Button", "FreeBagsBuyBankBag", bar, "InsecureActionButtonTemplate")
+    buy:SetSize(150, 24); buy:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+    local bbg = buy:CreateTexture(nil, "BACKGROUND"); bbg:SetAllPoints(); bbg:SetColorTexture(unpack(C.control))
+    buy.bg = bbg
+    buy.text = buy:CreateFontString(nil, "OVERLAY"); UI.SetFont(buy.text, 11); buy.text:SetPoint("CENTER"); buy.text:SetTextColor(unpack(C.text))
+    buy:SetScript("OnEnter", function(self)
+        bbg:SetColorTexture(unpack(C.hover))
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Buy bag slot", 1, 0.54, 0.24)
+        local cost = BankCost()
+        if cost then GameTooltip:AddLine(ns.MoneyText(cost), 1, 1, 1) end
+        GameTooltip:Show()
+    end)
+    buy:SetScript("OnLeave", function() bbg:SetColorTexture(unpack(C.control)); GameTooltip:Hide() end)
+    bar.buy = buy
+    return bar
+end
+
+function ns.UpdateBankBar(bar)
+    local owned = BankPurchased()
+    local CBT = Enum and Enum.BagIndex and Enum.BagIndex.Characterbanktab
+    local x = 4
+    for k, s in ipairs(bar.slots) do
+        s:ClearAllPoints(); s:SetPoint("LEFT", bar, "LEFT", x, 0); x = x + 30
+        local isOwned = k == 1 or (owned and k <= owned)
+        local tex = EMPTY_BAG
+        if k > 1 and CBT and ItemLocation then
+            -- the bag's own item (its icon), when the bag is in its slot
+            local ok, loc = pcall(function() return ItemLocation:CreateFromBagAndSlot(CBT, k) end)
+            if ok and loc then
+                local okE, has = pcall(C_Item.DoesItemExist, loc)
+                if okE and has then
+                    local okI, t = pcall(C_Item.GetItemIcon, loc)
+                    if okI and t then tex = t end
+                end
+            end
+        elseif k == 1 then tex = BACKPACK
+        end
+        s.icon:SetTexture(tex)
+        s.icon:SetDesaturated(not isOwned)
+        s:SetAlpha(ns.bankHidden[k] and 0.35 or 1)
+    end
+    local buy = bar.buy
+    local canBuy = BankCanBuy()
+    buy:SetShown(canBuy)
+    if canBuy then
+        local cost = BankCost()
+        buy.text:SetText(cost and ("Buy bag slot  " .. ns.MoneyText(cost)) or "Buy bag slot")
+        if not buy.secureSet then buy.secureSet = ns.SetupBankBuy(buy) end
+    end
+end
 
 -- ------------------------------------------------------------ selling grey items
 -- pure: total value of the grey items in a list of { quality, price, count }
@@ -1041,6 +1222,9 @@ ns.Module("bags", function()
     bankWin = Build("FreeBagsBankFrame", "Bank", ns.BankList, function() if CloseBankFrame then CloseBankFrame() end end, function()
         if C_Container.SortBankBags then C_Container.SortBankBags() elseif SortBankBags then SortBankBags() end
     end)
+    -- 0.6.0: the bank's bag slots and Buy bag slot (the purchase is set up again each time the bank opens)
+    bankWin.bankBar = BuildBankBar(bankWin)
+    ns.SetupBankBuy(bankWin.bankBar.buy)
     -- make the slot pool now, out of combat
     for _, bag in ipairs(BagList()) do
         for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do MakeSlot(win, bag, slot) end
@@ -1052,12 +1236,12 @@ ns.Module("bags", function()
     -- the bags' contents may not be known at login yet: the "new" baseline is taken a little later
     if C_Timer and C_Timer.After then C_Timer.After(5, function() ns.TakeBaseline() end) else ns.TakeBaseline() end
     -- 0.5.1: footer buttons: Deposit (shown only while the bank is open) and Alts (the other characters' items)
-    win.depositB = SmallButton(win, "Deposit", 70)
-    win.depositB:SetPoint("BOTTOM", win, "BOTTOM", -40, 12)
+    win.depositB = SmallButton(win, "Deposit Reagents", 124)
+    win.depositB:SetPoint("BOTTOM", win, "BOTTOM", -66, 12)
     win.depositB:SetScript("OnClick", function() ns.Safe("deposit", Deposit) end)
     win.depositB:Hide()
     win.altsB = SmallButton(win, "Alts", 56)
-    win.altsB:SetPoint("BOTTOM", win, "BOTTOM", 40, 12)
+    win.altsB:SetPoint("BOTTOM", win, "BOTTOM", 76, 12)
     win.altsB:SetScript("OnClick", function() if ns.ToggleAlts then ns.ToggleAlts() end end)
     -- 0.5.1: this character's bags are kept for the Alts view when the window closes
     win:HookScript("OnHide", function() if ns.SaveBags then ns.Safe("snapshot", ns.SaveBags) end end)
@@ -1081,6 +1265,7 @@ ns.Module("bags", function()
         ns.On(e, Dirty)
     end
     ns.On("BANKFRAME_OPENED", function() ns.Safe("bank", BankOpened) end)
+    ns.On("BANK_TAB_SETTINGS_UPDATED", Dirty)   -- 0.6.0: a bag bought: the bag slots and the price follow
     ns.On("BANKFRAME_CLOSED", function() ns.Safe("bank", BankClosed) end)
     ns.On("MERCHANT_SHOW", function() atMerchant = true; ns.Safe("sell", SellJunk); Dirty() end)
     ns.On("MERCHANT_CLOSED", function() atMerchant = false; Dirty() end)
