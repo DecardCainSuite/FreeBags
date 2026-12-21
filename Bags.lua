@@ -604,6 +604,8 @@ local function Layout(w)
     w.money:SetText(ns.MoneyText(GetMoney())); w.money:SetShown(p.showMoney ~= false and not isBank)
     w.title:SetShown(p.showTitle ~= false or isBank)
     w.sortB:SetShown(p.showSort ~= false)
+    -- 0.6.1: the Sort button's state is read from the game at each layout (it was only set on the combat events)
+    if w.sortB.SetEnabled then w.sortB:SetEnabled(not InCombatLockdown()) end
     if w.junkB then
         w.junkB:ClearAllPoints()
         if p.showSort ~= false then w.junkB:SetPoint("RIGHT", w.sortB, "LEFT", -4, 0)
