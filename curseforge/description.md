@@ -16,6 +16,7 @@
 4. `images/fbags_4.png` — **The bank, next to your bags** — At a banker, the bank opens in the same look, with its own search and sort.
 5. `images/fbags_5.png` — **Your other characters** — The **Alts** button shows the bags and bank of your other characters, as they were when last closed.
 6. `images/fbags_6.png` — **As you like it** — Your own bags open beside the options: every change shows at once.
+7. `images/fbags_7.png` — **Items in groups** — One click on **Categories** in the title bar sorts your items into labelled groups.
 
 The pictures are drawn outside the game by running the addon's own code, with the game's icons and made-up characters: see `curseforge/shots/README.md`.
 

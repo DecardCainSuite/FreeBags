@@ -16,4 +16,7 @@
     "shots": [ { "id": "alts", "what": "The Characters window" } ] },
   { "title": "As you like it", "text": "Your own bags open beside the options: every change shows at once.",
     "bullets": ["Columns, slot size, spacing, scale, opacity", "Which corner the window grows from", "Groups, borders, item level, fonts", "Profiles per character"],
-    "shots": [ { "id": "options", "what": "The options window" } ] } ] }
+    "shots": [ { "id": "options", "what": "The options window" } ] },
+  { "title": "Items in groups", "text": "One click on **Categories** in the title bar sorts your items into labelled groups.",
+    "bullets": ["What you just got comes first, in **New**", "Better quality first in each group", "Quiver and reagent bag stay apart", "Click again for the bag order"],
+    "shots": [ { "id": "groups", "what": "The bag window in the Categories view" } ] } ] }

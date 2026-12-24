@@ -175,4 +175,8 @@ SCENES = {
         return FreeBagsAltsFrame
     end },
     { "options", function() FreeBagsAltsFrame:Hide(); ns.Toggle(); Advance(0.2); return FreeBagsOptions end },
+    { "groups", function()
+        FreeBagsOptions:Hide(); Set("columns", 18); Set("categories", true); ns.ShowBags(); Advance(0.2)
+        return FreeBagsFrame
+    end },
 }

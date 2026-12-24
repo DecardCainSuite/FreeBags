@@ -22,3 +22,4 @@ Look at every picture before publishing it.
 - `bank.png` — The bank and the bags side by side
 - `alts.png` — The Characters window
 - `options.png` — The options window
+- `groups.png` — The bag window in the Categories view
