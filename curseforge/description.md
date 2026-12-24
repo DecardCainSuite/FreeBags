@@ -29,10 +29,12 @@ Every bag in one compact window, in the Free suite's look.
 - **Your bags in a band** under the title: free slots per bag, hover one to see its slots, drag a bag in or out.
 - The **reagent bag** in a group of its own, and the **keyring** under the bags if you want it (only the keys you carry): one icon button each.
 - **Special bags** — quivers, ammo pouches, soul bags, profession bags — get their own group, named after the bag with what it holds and its free slots ("Light Quiver · arrows only (1 / 6 free)"). Hover an empty slot to see what it takes.
-- **Search** by name or type: other items fade out.
+- **Search** by name, type or item level (`ilvl>=600`, `ilvl:580-600`): other items fade out.
 - Quality borders, item level on weapons and armour, grey items dimmed.
 - Free slots and money at the bottom, **Sort** and **Sell grey items** buttons.
-- The **bank** in the same look, next to your bags.
+- The **bank** in the same look, next to your bags, with its **bag slots**: click one to show or hide its items, drag a bag in or out, and see the price of the next slot to buy.
+- **Deposit**: one button moves your reagents to the bank, or what your search finds.
+- **Alts**: the bags and bank of your other characters in a grid, as they were when last closed (read only).
 - **Categories** (header button, or Options › Groups): your items in labelled groups — New, Quest items (grey quest items included, never sold), Equipment, Consumables, Trade goods and reagents, Ammunition and bags, Other, Junk, then the empty slots — better quality first in each group.
 - Columns, slot size, spacing and scale are yours to set.
 

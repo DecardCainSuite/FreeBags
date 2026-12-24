@@ -1,8 +1,7 @@
-## Unreleased
+## Free Bags 0.6.0
 
 - **Item level search**: type `ilvl>=600`, `ilvl<500`, `ilvl=580` or `ilvl:580-600` in the search box, alone or with a name or type; other items fade as usual.
-- **Deposit**: with the bank open, the Deposit button moves the bag items your search finds into the bank, one at a time. Nothing moves on its own.
-- **Deposit Reagents** (0.6.2): the reagents go in all at once with the game's own deposit, including items such as Light Feather and Waylaid Crate. A search deposits its matches at once too.  the Deposit button reads "Deposit Reagents" and moves the reagents from your bags (Reagent and Trade goods items) into the bank. Type a search and it reads "Deposit <search>" and moves what the search finds.
+- **Deposit**: with the bank open, the Deposit button reads "Deposit Reagents" and moves the reagents from your bags into the bank all at once, with the game's own deposit. Type a search and it reads "Deposit <search>" and moves what the search finds. Nothing moves on its own.
 - **Bank bag slots**: the bank window shows its bag slots (the base bank and the bank bags), greyed out until you buy them. Click a bag to show or hide its items. **Buy bag slot** shows the next slot's price and asks the game's own purchase button to buy it.
 - **Keyring slot**: with the keyring shown in the bags, it always has an empty slot to drop a key into; the next one appears when one fills, up to the keyring's capacity. Nothing changes in the bank.
 - **Bank slots**: slot 1 is the base bank, always there; the next slot to buy is offered (a free first purchase is shown as free); each slot shows its state at a glance: bought and empty, bought with a bag, next to buy (orange, price on hover), or locked. Drag a bag out of its slot or drop one in, as in the game's bank.

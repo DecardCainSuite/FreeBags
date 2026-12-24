@@ -2,6 +2,20 @@
 
 Newest first. Each release's notes come from `CHANGELOG.md` at the time it was published.
 
+## Free Bags 0.6.0
+
+- **Item level search**: type `ilvl>=600`, `ilvl<500`, `ilvl=580` or `ilvl:580-600` in the search box, alone or with a name or type; other items fade as usual.
+- **Deposit**: with the bank open, the Deposit button reads "Deposit Reagents" and moves the reagents from your bags into the bank all at once, with the game's own deposit. Type a search and it reads "Deposit <search>" and moves what the search finds. Nothing moves on its own.
+- **Bank bag slots**: the bank window shows its bag slots (the base bank and the bank bags), greyed out until you buy them. Click a bag to show or hide its items. **Buy bag slot** shows the next slot's price and asks the game's own purchase button to buy it.
+- **Keyring slot**: with the keyring shown in the bags, it always has an empty slot to drop a key into; the next one appears when one fills, up to the keyring's capacity. Nothing changes in the bank.
+- **Bank slots**: slot 1 is the base bank, always there; the next slot to buy is offered (a free first purchase is shown as free); each slot shows its state at a glance: bought and empty, bought with a bag, next to buy (orange, price on hover), or locked. Drag a bag out of its slot or drop one in, as in the game's bank.
+- **Bank layout**: the bank bag slots sit under the header, like the bags' bag slots. Hiding a bag no longer moves the window or leaves its slots on top of the bag bar.
+- **Bank keyring**: the keys no longer appear in the bank window; the keyring and the reagent bag are never listed as bank containers.
+- **Alts**: a grid of the items of your other characters, as in the bags window (read only): pick a character from the list, filter by name or type, hover for the item's tooltip. It shows each character's bags and bank as they were at its last close. Characters need one close of their bags and bank after this update to appear. Can be turned off in Options.
+- **Diagnosis**: `/fbags banks` prints the bank containers and the keyring's ID as the client gives them.
+- **Sort diagnosis**: `/fbags sortdiag` prints the state of the Sort buttons, the locked slots of the bags and the bank, the client's bank lock reason, what the last Sort click saw, and whether the slots' order changed 2 s after it.
+- **Fixes**: the bank's Sort button sorts the character bank with the game's current sort call (`SortBank`), as Baganator does on Forever; the Sort button is greyed out during a fight; item levels show on the first layout, without waiting for the item cache; the game's new-item glow stays hidden; a failing bag tooltip falls back to the plain line instead of an error.
+
 ## Free Bags 0.5.0
 
 - **New item tally**: worn equipment counts in the new-item tally.
