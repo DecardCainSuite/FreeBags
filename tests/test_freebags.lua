@@ -200,6 +200,11 @@ do
     ns.LayoutBags()
     eq("categories laid out", #(FreeBagsDB.errors or {}), 0)
     for _, e in ipairs(FreeBagsDB.errors or {}) do io.write("  error: " .. e.where .. ": " .. e.msg .. "\n") end
+    -- 0.6.1: the items of the groups stay on screen (their buttons were hidden at the end of the layout)
+    local shown, want = 0, 0
+    for _, b in ipairs(ALLFRAMES) do if b.fbSlot and b.fbBag >= 0 and b.fbBag <= 4 and b._shown then shown = shown + 1 end end
+    for bag = 0, 4 do want = want + (C_Container.GetContainerNumSlots(bag) or 0) end
+    eq("categories: every slot shown", shown, want)
     eq("free still counted", FreeBagsFrame.free._text ~= nil, true)
     p.categories = false
     ns.LayoutBags()

@@ -1,3 +1,7 @@
+## Free Bags 0.6.1
+
+- **Categories view**: the groups showed their titles but not their items. The items are back, and so are the empty slots.
+
 ## Free Bags 0.6.0
 
 - **Item level search**: type `ilvl>=600`, `ilvl<500`, `ilvl=580` or `ilvl:580-600` in the search box, alone or with a name or type; other items fade as usual.

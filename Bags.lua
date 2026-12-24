@@ -664,6 +664,8 @@ local function Layout(w)
     -- 0.6.2: a slot button left over from a bag that is hidden now, or not in this window, must not stay on screen
     local shownKeys = {}
     for _, sec in ipairs(sections) do
+        -- 0.6.1: a category group lists its buttons, not its bags
+        for _, btn in ipairs(sec.slotsList or {}) do shownKeys[btn.fbBag * 100 + btn.fbSlot] = true end
         for _, bag in ipairs(sec.bags or {}) do
             for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do shownKeys[bag * 100 + slot] = true end
         end
