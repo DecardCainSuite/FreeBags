@@ -1,0 +1,32 @@
+[
+ {
+  "file": "images/fbags_1.png",
+  "title": "Free Bags",
+  "text": "Every bag in one compact window, opened with your bag key."
+ },
+ {
+  "file": "images/fbags_2.png",
+  "title": "Find it now",
+  "text": "Type in the search box: everything else fades out."
+ },
+ {
+  "file": "images/fbags_3.png",
+  "title": "Know every bag",
+  "text": "Quivers, ammo pouches, soul bags and profession bags get their own group, with what they hold and their free slots."
+ },
+ {
+  "file": "images/fbags_4.png",
+  "title": "The bank, next to your bags",
+  "text": "At a banker, the bank opens in the same look, with its own search and sort."
+ },
+ {
+  "file": "images/fbags_5.png",
+  "title": "Your other characters",
+  "text": "The **Alts** button shows the bags and bank of your other characters, as they were when last closed."
+ },
+ {
+  "file": "images/fbags_6.png",
+  "title": "As you like it",
+  "text": "Your own bags open beside the options: every change shows at once."
+ }
+]
