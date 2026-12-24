@@ -28,5 +28,10 @@
   "file": "images/fbags_6.png",
   "title": "As you like it",
   "text": "Your own bags open beside the options: every change shows at once."
+ },
+ {
+  "file": "images/fbags_7.png",
+  "title": "Items in groups",
+  "text": "One click on **Categories** in the title bar sorts your items into labelled groups."
  }
 ]
