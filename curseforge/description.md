@@ -10,12 +10,14 @@
 
 ## Gallery (title — description)
 
-1. `images/fbags_1.png` — **Free Bags** — Every bag in one compact window, in the Free suite's look.
+1. `images/fbags_1.png` — **Free Bags** — Every bag in one compact window, opened with your bag key.
 2. `images/fbags_2.png` — **Find it now** — Type in the search box: everything else fades out.
-3. `images/fbags_3.png` — **As you like it** — Columns, slot size, spacing and scale.
-4. `images/fbags_4.png` — **Know every bag** — Quivers, ammo pouches and soul bags in their own group, with what they hold.
+3. `images/fbags_3.png` — **Know every bag** — Quivers, ammo pouches, soul bags and profession bags get their own group, with what they hold and their free slots.
+4. `images/fbags_4.png` — **The bank, next to your bags** — At a banker, the bank opens in the same look, with its own search and sort.
+5. `images/fbags_5.png` — **Your other characters** — The **Alts** button shows the bags and bank of your other characters, as they were when last closed.
+6. `images/fbags_6.png` — **As you like it** — Your own bags open beside the options: every change shows at once.
 
-The slides have dashed frames waiting for screenshots: see `curseforge/shots/README.md`, then run `python3 curseforge/build_gallery.py` from the repo root.
+The pictures are drawn outside the game by running the addon's own code, with the game's icons and made-up characters: see `curseforge/shots/README.md`.
 
 ---
 

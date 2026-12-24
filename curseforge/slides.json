@@ -1,67 +1,19 @@
-{
- "addon": "FreeBags",
- "name": "Free Bags",
- "prefix": "fbags",
- "slides": [
-  {
-   "text": "Every bag in one compact window, in the Free suite's look.",
-   "bullets": [
-    "**Search** by name or type",
-    "Quality borders and item level",
-    "Free slots, money and **Sort**"
-   ],
-   "shots": [
-    {
-     "id": "hero",
-     "what": "The bag window, full of items",
-     "tag": "All bags, one window"
-    }
-   ]
-  },
-  {
-   "title": "Find it now",
-   "text": "Type in the search box: everything else fades out.",
-   "bullets": [
-    "Names and types: `cloth`, `potion`, `mail`",
-    "Grey items dimmed"
-   ],
-   "shots": [
-    {
-     "id": "search",
-     "what": "The bag window with a search typed (e.g. \"cloth\")",
-     "tag": "Search"
-    }
-   ]
-  },
-  {
-   "title": "As you like it",
-   "text": "Columns, slot size, spacing and scale.",
-   "bullets": [
-    "Items work as in the game's bags: each slot is the game's own button",
-    "Forever's keyring keeps its own window"
-   ],
-   "shots": [
-    {
-     "id": "options",
-     "what": "The Free Bags options page"
-    }
-   ]
-  },
-  {
-   "title": "Know every bag",
-   "text": "Quivers, ammo pouches, soul bags and profession bags in their own group, with what they hold and their free slots.",
-   "bullets": [
-    "Hover an empty slot: what it takes",
-    "Keyring: only the keys you carry",
-    "Grey quest items stay with your quests"
-   ],
-   "shots": [
-    {
-     "id": "special",
-     "what": "The bag window with a quiver or soul bag group and the keyring",
-     "tag": "Special bags"
-    }
-   ]
-  }
- ]
-}
+{ "addon": "FreeBags", "name": "Free Bags", "prefix": "fbags", "slides": [
+  { "title": "Free Bags", "text": "Every bag in one compact window, opened with your bag key.",
+    "bullets": ["Quality borders, item level on weapons and armour", "New items glow, grey items are dimmed", "Your bags in a band: free slots per bag", "Free slots, money, **Sort** and **Sell grey items**"],
+    "shots": [ { "id": "bags", "what": "The bag window" } ] },
+  { "title": "Find it now", "text": "Type in the search box: everything else fades out.",
+    "bullets": ["A name or a type: `cloth`", "An item level: `ilvl>=25`, `ilvl:20-30`", "At the bank, **Deposit** moves what the search finds"],
+    "shots": [ { "id": "search", "what": "The bag window with a search typed" } ] },
+  { "title": "Know every bag", "text": "Quivers, ammo pouches, soul bags and profession bags get their own group, with what they hold and their free slots.",
+    "bullets": ["Hover an empty slot to see what it takes", "The reagent bag apart", "The keyring under the bags, if you want it"],
+    "shots": [ { "id": "special", "what": "The quiver, reagent and keyring groups, an empty quiver slot hovered" } ] },
+  { "wide": true, "title": "The bank, next to your bags", "text": "At a banker, the bank opens in the same look, with its own search and sort.",
+    "bullets": ["One button deposits your reagents", "Bank bag slots: click one to hide or show its items", "The price of the next slot"],
+    "shots": [ { "id": "bank", "what": "The bank and the bags side by side" } ] },
+  { "title": "Your other characters", "text": "The **Alts** button shows the bags and bank of your other characters, as they were when last closed.",
+    "bullets": ["Pick a character, filter by name or type", "Read only: nothing can move", "Kept on your computer, can be turned off"],
+    "shots": [ { "id": "alts", "what": "The Characters window" } ] },
+  { "title": "As you like it", "text": "Your own bags open beside the options: every change shows at once.",
+    "bullets": ["Columns, slot size, spacing, scale, opacity", "Which corner the window grows from", "Groups, borders, item level, fonts", "Profiles per character"],
+    "shots": [ { "id": "options", "what": "The options window" } ] } ] }
