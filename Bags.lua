@@ -317,6 +317,9 @@ function ns.NewCounts(totals, base)
     return new
 end
 local baseCounts, newIDs = nil, {}
+-- 0.6.2: held = the item IDs that were new since the bags were opened. They stay in the "New" group, hovered or not,
+-- until the bags close (by item ID: sorting or moving a stack changes nothing). lastTotals = counts at the last layout.
+local held, lastTotals = {}, {}
 local function Totals()
     local t = {}
     for _, bag in ipairs(BagList()) do
@@ -334,10 +337,25 @@ local function Totals()
     end
     return t
 end
-function ns.TakeBaseline() baseCounts = Totals(); newIDs = {} end
+function ns.TakeBaseline() baseCounts = Totals(); newIDs = {}; held = {} end
 local function RefreshNew()
     if not baseCounts then return end      -- taken a few seconds after login, once the bags are known
-    newIDs = ns.NewCounts(Totals(), baseCounts)
+    lastTotals = Totals()
+    newIDs = ns.NewCounts(lastTotals, baseCounts)
+    for id in pairs(newIDs) do held[id] = true end
+end
+-- the item belongs in the "New" group: new, or new earlier while the bags were open
+function ns.InNewGroup(Pr, info)
+    return Pr.newGlow and info and info.itemID and (newIDs[info.itemID] or held[info.itemID]) and true or false
+end
+-- the bags have closed: what the "New" group showed goes to its own category next time, hovered or not. An item that
+-- came after the last layout was never shown and stays new. Without that group, the glow still waits for a hover.
+function ns.FileNew()
+    held = {}
+    local p = P()
+    if not baseCounts or not p.categories or p.newFirst == false then return end
+    for id in pairs(newIDs) do baseCounts[id] = lastTotals[id] or 0 end
+    newIDs = {}
 end
 function ns.IsNew(Pr, info)
     return Pr.newGlow and info and info.itemID and newIDs[info.itemID] and true or false
@@ -422,7 +440,11 @@ local function MakeSlot(w, bag, slot)
             self.fbNew:Hide()
             local info = C_Container.GetContainerItemInfo(self.fbBag, self.fbSlot)
             Seen(info and info.itemID)
-            ns.LayoutBags()
+            -- 0.6.2: no new layout here (the item left for its category under the mouse): only the glow goes, on every
+            -- stack of this item
+            for _, b in pairs(slots) do
+                if b.fbNew:IsShown() then b.fbNew:SetShown(ns.IsNew(P(), C_Container.GetContainerItemInfo(b.fbBag, b.fbSlot))) end
+            end
         end
     end)
     StyleSlot(btn)
@@ -550,7 +572,7 @@ local function Layout(w)
                         if info and info.hyperlink then name = C_Item.GetItemInfo(info.hyperlink) end
                         local qi = C_Container.GetContainerItemQuestInfo and C_Container.GetContainerItemQuestInfo(bag, slot)
                         local key = ns.Category(info and info.quality, classID, qi and (qi.isQuestItem or qi.questID) and true or false,
-                            p.newFirst ~= false and ns.IsNew(p, info) or false)
+                            p.newFirst ~= false and ns.InNewGroup(p, info) or false)
                         buckets[key] = buckets[key] or {}
                         table.insert(buckets[key], { btn = btn, q = info and info.quality, name = name, order = order })
                     else empties[#empties + 1] = btn end
@@ -1422,6 +1444,11 @@ ns.Module("bags", function()
     win.altsB:SetScript("OnClick", function() if ns.ToggleAlts then ns.ToggleAlts() end end)
     -- 0.5.1: this character's bags are kept for the Alts view when the window closes
     win:HookScript("OnHide", function() if ns.SaveBags then ns.Safe("snapshot", ns.SaveBags) end end)
+    -- 0.6.2: on the next frame, and only if the bags are really closed: hiding the whole interface also fires OnHide
+    -- (the window itself still counts as shown), and one key press can close and reopen the window in the same frame
+    win:HookScript("OnHide", function()
+        C_Timer.After(0, function() if not win:IsShown() then ns.Safe("new items", ns.FileNew) end end)
+    end)
     if P().enabled then TakeOver(); takenOver = true end
     -- bursts of bag events (looting, selling, cooldowns) draw once on the next frames, not once per event
     local dirtyQueued = false
