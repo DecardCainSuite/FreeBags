@@ -26,7 +26,7 @@ ns.DEFAULTS = {
     splitReagent = true,     -- 0.3.1: the reagent bag's slots in a group of their own
     showKeyring = false,     -- 0.3.1: the keyring's slots under the bags
     categories = false,      -- 0.4.0: items in groups (new, quest, equipment, consumables, trade goods, other, junk)
-    newFirst = true,         -- 0.4.0: with categories, the items you just got in a "New" group first
+    newFirst = true,         -- 0.4.0: with categories, the items you just got in a "New" group first, until the bags close
     showFree = true,
     showMoney = true,
     -- 0.3: slots
