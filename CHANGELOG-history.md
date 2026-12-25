@@ -2,6 +2,10 @@
 
 Newest first. Each release's notes come from `CHANGELOG.md` at the time it was published.
 
+## Free Bags 0.6.2
+
+- **New items stay put**: in the Categories view, the items you just got stay in the New group as long as your bags are open. Hovering one only turns its glow off, so you can read its tooltip. When you close the bags, they go to their own category.
+
 ## Free Bags 0.6.1
 
 - **Categories view**: the groups showed their titles but not their items. The items are back, and so are the empty slots.
