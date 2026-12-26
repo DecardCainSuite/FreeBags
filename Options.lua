@@ -27,7 +27,10 @@ local function Build()
 
     -- live preview: your own bags, open beside the options
     kit.frame:HookScript("OnShow", function() if P().previewWithOptions then ns.ShowBags() end end)
-    local open = kit:Button(kit.footer, "Open the bags", 140, true, function() ns.ShowBags() end)
+    local open = kit:Button(kit.footer, "Open the bags", 140, true, function()
+        ns.ShowBags()
+        if FreeHub and FreeHub.BringToFront then FreeHub:BringToFront(FreeBagsFrame) end      -- not behind the options
+    end)
     open:SetPoint("RIGHT", kit.footer, "RIGHT", -18, 0)
 
     -- ---------------------------------------------------------------- Window
