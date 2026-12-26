@@ -1,3 +1,8 @@
+## Free Bags 0.6.4
+
+- **Bank bag slots**: a bag you picked up with a click can now be dropped in a bought slot with a click, not only by dragging it with the button held. Clicking a slot that already holds a bag swaps the two.
+- The base bank slot has its own tooltip, and a click on an empty bank slot no longer dims it.
+
 ## Free Bags 0.6.3
 
 - **Narrower options**: rows, tabs and the side list are tighter, so the options fit in a much smaller Free Hub window.
