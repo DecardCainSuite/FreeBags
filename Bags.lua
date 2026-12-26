@@ -1240,21 +1240,24 @@ local function BankBagSlot(bar, k)
     b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 1, 1, 0.15)
     b.k = k
-    -- the bag in the slot can be taken out and another put in: drag it out, or drop one on the slot (as the game does)
-    local CBT = function() return Enum and Enum.BagIndex and Enum.BagIndex.Characterbanktab end
-    b:SetScript("OnDragStart", function()
-        if InCombatLockdown() or not BankOwned(k) then return end
-        local CB = CBT(); if CB then C_Container.PickupContainerItem(CB, k) end
-    end)
-    b:SetScript("OnReceiveDrag", function()
-        if InCombatLockdown() or not BankOwned(k) then return end
-        local CB = CBT(); if CB then C_Container.PickupContainerItem(CB, k) end
-    end)
+    -- the bag in the slot can be taken out and another put in, by drag or by click: the same call as the game's own bank
+    -- (BankItemButtonBagMixin) and ElvUI. Slot 1 is the base bank: nothing goes in or out of it.
+    local function Swap()
+        if k == 1 or not BankOwned(k) then return end
+        local CB = Enum and Enum.BagIndex and Enum.BagIndex.Characterbanktab
+        if not CB then return end
+        ns.bankHidden[k] = nil   -- the bag put in shows its items
+        C_Container.PickupContainerItem(CB, k)
+    end
+    b:SetScript("OnDragStart", Swap)
+    b:SetScript("OnReceiveDrag", Swap)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine("Bank bag slot " .. k, 1, 0.54, 0.24)
+        GameTooltip:AddLine(k == 1 and "Base bank" or ("Bank bag slot " .. k), 1, 0.54, 0.24)
         local st = BankSlotState(k, (BankBagHas(k)))
-        if st == "bag" then
+        if k == 1 then
+            GameTooltip:AddLine(ns.bankHidden[k] and "Click to show its items here." or "Click to hide its items here.", 0.5, 0.52, 0.56, true)
+        elseif st == "bag" then
             GameTooltip:AddLine("Bought, holds a bag. Drag it out to take it off.", 0.8, 0.8, 0.8, true)
             GameTooltip:AddLine(ns.bankHidden[k] and "Click to show its items here." or "Click to hide its items here.", 0.5, 0.52, 0.56, true)
         elseif st == "empty" then
@@ -1270,14 +1273,17 @@ local function BankBagSlot(bar, k)
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b:SetScript("OnClick", function()
-        if GetCursorInfo and GetCursorInfo() then return end   -- an item in hand: the drop is handled above
-        if not BankOwned(k) then return end
+        -- 0.6.4: a bag picked up with a click is dropped with a click: the client sends OnClick then, not OnReceiveDrag
+        if CursorHasItem and CursorHasItem() then return Swap() end
+        if GetCursorInfo and GetCursorInfo() then return end   -- a spell or money in hand
+        if k ~= 1 and BankSlotState(k, (BankBagHas(k))) ~= "bag" then return end   -- no bag here: nothing to hide
         ns.bankHidden[k] = not ns.bankHidden[k] or nil
         ns.LayoutBags()
     end)
     return b
 end
 
+ns.BankBagSlot = BankBagSlot   -- for the tests
 local function BuildBankBar(w)
     local bar = CreateFrame("Frame", nil, w)
     bar:SetSize(420, 32)
