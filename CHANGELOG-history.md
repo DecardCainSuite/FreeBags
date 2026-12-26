@@ -2,6 +2,11 @@
 
 Newest first. Each release's notes come from `CHANGELOG.md` at the time it was published.
 
+## Free Bags 0.6.3
+
+- **Narrower options**: rows, tabs and the side list are tighter, so the options fit in a much smaller Free Hub window.
+- **Open the bags** in the options shows the bags in front of Free Hub.
+
 ## Free Bags 0.6.2
 
 - **New items stay put**: in the Categories view, the items you just got stay in the New group as long as your bags are open. Hovering one only turns its glow off, so you can read its tooltip. When you close the bags, they go to their own category.
