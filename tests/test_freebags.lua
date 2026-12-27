@@ -101,6 +101,11 @@ local done = LFL:ApplyLayout({ ["BG:bags"] = { point = "BOTTOMRIGHT", x = -4, y 
 eq("applier", done[1], "FreeBags")
 eq("bags", ns.P().pos.corner .. ns.P().pos.y, "BOTTOMRIGHT239")
 eq("bank", ns.P().bankPos.corner .. ns.P().bankPos.x, "BOTTOMLEFT4")
+-- 0.7.0: a new profile starts with categories and keyring; a second run keeps the choice made since
+eq("new profile", tostring(ns.P().categories) .. tostring(ns.P().showKeyring), "truetrue")
+ns.P().categories, ns.P().showKeyring = false, false
+LFL:ApplyLayout({ ["BG:bags"] = { point = "BOTTOMRIGHT", x = -4, y = 239, w = 520, h = 330 } })
+eq("choice kept", tostring(ns.P().categories) .. tostring(ns.P().showKeyring), "falsefalse")
 io.write(string.format("layout: %d passed, %d failed\n", pass, fail))
 
 -- 0.3.1b: toggle inside ToggleAllBags, item level, junk button, API
