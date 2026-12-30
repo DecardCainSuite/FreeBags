@@ -1493,8 +1493,11 @@ if LFL and LFL.RegisterApplier then
     LFL:RegisterApplier(ADDON, function(layout)
         local b, k = layout["BG:bags"], layout["BG:bank"]
         if not (b or k) then return end
+        local new = ns.profiles and not ns.profiles.store.profiles["Free UI"]
         if ns.profiles then ns.profiles:Set("Free UI", ns.profiles:Current()) end
         local p = P()
+        -- 0.7.0: a new profile starts with the categories and the keyring; a later run keeps the player's choice
+        if new then p.categories, p.showKeyring = true, true end
         if b then p.anchor = b.point; p.pos = { corner = b.point, x = b.x, y = b.y } end
         if k then p.bankPos = { corner = k.point, x = k.x, y = k.y }; p.bankPosV = 2 end
         ns.Changed()

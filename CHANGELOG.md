@@ -1,3 +1,7 @@
+## Free Bags 0.7.0
+
+- **Free UI layout**: a new "Free UI" profile starts with the categories and the keyring shown. Both can be switched off as before.
+
 ## Free Bags 0.6.4
 
 - **Bank bag slots**: a bag you picked up with a click can now be dropped in a bought slot with a click, not only by dragging it with the button held. Clicking a slot that already holds a bag swaps the two.
