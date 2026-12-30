@@ -1,6 +1,7 @@
 ## Free Bags 0.7.0
 
 - **Free UI layout**: a new "Free UI" profile starts with the categories and the keyring shown. Both can be switched off as before.
+- **Drop-down lists in Free Hub**: clicking a line of an open list works again.
 
 ## Free Bags 0.6.4
 
