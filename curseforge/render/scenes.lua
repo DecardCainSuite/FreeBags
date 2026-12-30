@@ -118,7 +118,7 @@ function GetInventoryItemID() return nil end
 for _, k in ipairs({ "ToggleAllBags", "ToggleBackpack", "ToggleBag", "OpenAllBags", "CloseAllBags" }) do _G[k] = function() end end
 
 -- the other characters: the same snapshot format as the addon writes when their windows close
-local function Snapshot(name, class, t, bags, bank)
+local function Snapshot(name, class, t, bags, bank, keys)
     local function pack(list)
         local out = {}
         for i, b in ipairs(list) do
@@ -128,14 +128,15 @@ local function Snapshot(name, class, t, bags, bank)
         end
         return out
     end
-    return { name = name, realm = "Forever", class = class, v = 2, t = t, slots = { bags = pack(bags), bank = pack(bank) } }
+    return { name = name, class = class, v = 2, at = { bags = t, bank = t - 90000, keys = t },
+             slots = { bags = pack(bags), bank = bank and pack(bank), keys = keys and pack(keys) } }
 end
 FreeBagsDB = { chars = {
-    ["Brannok-Forever"] = Snapshot("Brannok", "WARRIOR", 1798048920,
+    ["Brannok Stonehand"] = Snapshot("Brannok Stonehand", "WARRIOR", 1798048920,
         { Bag(16, "hearth heal:4 bandage:20 cheese:20 bread:9 sword head chest ring linen:20 linen:13 copper:20 copper:20 tin:9 key3 -"), Bag(12, "wool:20 silk:5 bronze:20 bronze:3 claw:2 bone:4 moss - - - - -"), Bag(10, "axe boots gloves - - - - - - -") },
-        { Bag(24, "copper:20 copper:20 copper:20 tin:20 tin:20 bronze:20 linen:20 linen:20 wool:20 wool:20 shadow:6 moss:3 dust:9 recipe legs belt cloak rod heal:5 heal:5 - - - -"), Bag(12, "leather:20 leather:8 lleather:20 feather:14 fish:6 spice:7 briar:12 silver:20 mage:5 - - -") }),
-    ["Elowen-Forever"] = Snapshot("Elowen", "PRIEST", 1797962400, { Bag(16, "hearth mana:5 mana:5 cheese:20 linen:20 dust:12 dagger") }, {}),
-    ["Sylwen-Forever"] = Snapshot("Sylwen", "DRUID", 1797876000, { Bag(16, "hearth briar:20 mage:20 silver:20") }, {}),
+        { Bag(24, "copper:20 copper:20 copper:20 tin:20 tin:20 bronze:20 linen:20 linen:20 wool:20 wool:20 shadow:6 moss:3 dust:9 recipe legs belt cloak rod heal:5 heal:5 - - - -"), Bag(12, "leather:20 leather:8 lleather:20 feather:14 fish:6 spice:7 briar:12 silver:20 mage:5 - - -") }, { Bag(12, "key1 key3") }),
+    ["Elowen Dawnwhisper"] = Snapshot("Elowen Dawnwhisper", "PRIEST", 1797962400, { Bag(16, "hearth mana:5 mana:5 cheese:20 linen:20 dust:12 dagger") }),
+    ["Sylwen Moonbrook"] = Snapshot("Sylwen Moonbrook", "DRUID", 1797876000, { Bag(16, "hearth briar:20 mage:20 silver:20") }),
 } }
 
 local function Set(k, v) ns.P()[k] = v; ns.Changed(); Advance(0.2) end

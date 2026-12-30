@@ -34,7 +34,7 @@ eq("ilvl two bounds hi", ns.ParseQuery("ilvl>=500 ilvl<=600").hi, 600)
 eq("no ilvl operator", ns.ParseQuery("cloth").ilvl, false)
 -- 0.5.1: a snapshot of this character is kept in the account data
 ns.SaveBags()
-eq("snapshot kept", ns.GetDB().chars["Decard-CAMWOW EU4 Realm 2 PvP"].class, "MAGE")
+eq("snapshot kept", ns.GetDB().chars["Decard"].class, "MAGE")
 local x, y = ns.SlotXY(14, 12, 36, 4)
 eq("slot xy", x .. "," .. y, "40,-40")
 eq("hooks installed", #HOOKED >= 5, true)

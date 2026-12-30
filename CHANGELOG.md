@@ -1,3 +1,10 @@
+## Free Bags 0.7.1
+
+- **Characters window (Alts)**: the bags, the bank and the keyring each have their own section, with the date they were last read.
+- **Always up to date**: a character's bags are saved a few seconds after each change and when you log out, not only when the bags window closes. The bank is saved while it is open.
+- **Full names**: each character is listed under its first name and surname, and two characters with the same first name are no longer mixed. Existing records move to the full name. When two of your characters could own a record, it stays as it is, marked "older data".
+- A bank bag you have hidden is still saved.
+
 ## Free Bags 0.7.0
 
 - **Free UI layout**: a new "Free UI" profile starts with the categories and the keyring shown. Both can be switched off as before.

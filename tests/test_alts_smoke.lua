@@ -13,13 +13,13 @@ C_Container = {
 }
 C_Item = { GetItemInfo = function(l) if l == "item:2589" then return "Linen Cloth", l, 1, 1, 1, "Trade Goods", "", 1, "" end end,
            GetDetailedItemLevelInfo = function() return 10 end }
-UnitName = function() return "Tester" end
+UnitName = function() return "Tester", "One" end
 GetRealmName = function() return "Realm" end
 UnitClass = function() return "Warrior", "WARRIOR" end
 time = function() return 1000 end
 FIRE("ADDON_LOADED", "FreeBags"); FIRE("PLAYER_LOGIN")
 ns.SaveBags()
-local rec = ns.GetDB().chars["Tester-Realm"]
+local rec = ns.GetDB().chars["Tester One"]
 eq("record saved", rec ~= nil, true)
 eq("format v2", rec and rec.v, 2)
 eq("one bag container", rec and #rec.slots.bags, 1)

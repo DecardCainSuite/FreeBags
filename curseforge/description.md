@@ -14,7 +14,7 @@
 2. `images/fbags_2.png` — **Find it now** — Type in the search box: everything else fades out.
 3. `images/fbags_3.png` — **Know every bag** — Quivers, ammo pouches, soul bags and profession bags get their own group, with what they hold and their free slots.
 4. `images/fbags_4.png` — **The bank, next to your bags** — At a banker, the bank opens in the same look, with its own search and sort.
-5. `images/fbags_5.png` — **Your other characters** — The **Alts** button shows the bags and bank of your other characters, as they were when last closed.
+5. `images/fbags_5.png` — **Your other characters** — The **Alts** button shows the bags, bank and keyring of your other characters, each with the date it was last read.
 6. `images/fbags_6.png` — **As you like it** — Your own bags open beside the options: every change shows at once.
 7. `images/fbags_7.png` — **Items in groups** — One click on **Categories** in the title bar sorts your items into labelled groups.
 
@@ -37,7 +37,7 @@ Every bag in one compact window, in the Free suite's look.
 - Free slots and money at the bottom, **Sort** and **Sell grey items** buttons.
 - The **bank** in the same look, next to your bags, with its **bag slots**: click one to show or hide its items, drag a bag in or out, and see the price of the next slot to buy.
 - **Deposit**: one button moves your reagents to the bank, or what your search finds.
-- **Alts**: the bags and bank of your other characters in a grid, as they were when last closed (read only).
+- **Alts**: the bags, bank and keyring of your other characters, each with the date it was last read (read only).
 - **Categories** (header button, or Options › Groups): your items in labelled groups — New, Quest items (grey quest items included, never sold), Equipment, Consumables, Trade goods and reagents, Ammunition and bags, Other, Junk, then the empty slots — better quality first in each group.
 - Columns, slot size, spacing and scale are yours to set.
 

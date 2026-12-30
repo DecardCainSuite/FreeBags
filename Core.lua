@@ -101,6 +101,12 @@ ns.On("ADDON_LOADED", function(_, name)
     db = FreeBagsDB
     db.minimap = db.minimap or { hide = false }
     db.account = db.account or {}          -- account-wide data: sent history, mentions, ledger totals
+    -- 0.7.1: once, before the profiles know the character who logs in: the list of full names is then the list of the
+    -- characters who wrote the old records (Alts.lua)
+    if not db.fullNames then
+        db.fullNames = true
+        ns.Safe("names", ns.MoveOldNames, db.chars or {}, db.profileKeys)
+    end
     local LFP = LibStub and LibStub("LibFreeProfiles-1.0", true)
     if LFP then
         ns.profiles = LFP:New("FreeBags", db, function() ns.Changed() end, Prepare, nil, { perCharacter = true })
