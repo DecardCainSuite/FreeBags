@@ -45,6 +45,7 @@ ns.DEFAULTS = {
     -- 0.3: bank and vendor
     bank = true,             -- our own bank window (the game's one is kept out of sight while the bank is open)
     bankColumns = 14,
+    bankCategories = false,  -- 0.8.0: the bank's items in groups, apart from the bags' own switch
     bankPos = nil,
     sellJunk = false,        -- sell grey items when a vendor opens
     altsSnapshot = true,     -- 0.5.1: this character's bags and bank are kept (item IDs and counts) for the Alts window

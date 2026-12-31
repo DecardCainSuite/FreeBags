@@ -119,7 +119,10 @@ C_AddOns = { GetAddOnMetadata = function() return "0.1.0" end }
 
 -- fire an event on every frame that registered it
 function FIRE(event, ...)
-    for f, s in pairs(scripts) do
+    local list = {}   -- a copy: a handler may add frames, and a table must not grow while pairs walks it
+    for f, s in pairs(scripts) do list[#list + 1] = { f, s } end
+    for _, e in ipairs(list) do
+        local f, s = e[1], e[2]
         if f._events and f._events[event] and s.OnEvent then
             local ok, err = pcall(s.OnEvent, f, event, ...)
             if not ok then io.write("EVENT ERROR " .. event .. ": " .. tostring(err) .. "\n") end

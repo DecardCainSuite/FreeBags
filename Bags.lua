@@ -554,7 +554,10 @@ local function Layout(w)
         end
     end
     -- 0.4.0: categories: the main group becomes one group per category (prepared slots), then the empty slots
-    if p.categories and not isBank and sections[1] then
+    -- 0.8.0: in the bank too, with its own switch (no "New" group there: new items are counted in the bags only)
+    local byCategory = p.categories
+    if isBank then byCategory = p.bankCategories end
+    if byCategory and sections[1] then
         local buckets, empties, order = {}, {}, 0
         for _, bag in ipairs(sections[1].bags) do
             local n = C_Container.GetContainerNumSlots(bag) or 0
@@ -572,7 +575,7 @@ local function Layout(w)
                         if info and info.hyperlink then name = C_Item.GetItemInfo(info.hyperlink) end
                         local qi = C_Container.GetContainerItemQuestInfo and C_Container.GetContainerItemQuestInfo(bag, slot)
                         local key = ns.Category(info and info.quality, classID, qi and (qi.isQuestItem or qi.questID) and true or false,
-                            p.newFirst ~= false and ns.InNewGroup(p, info) or false)
+                            not isBank and p.newFirst ~= false and ns.InNewGroup(p, info) or false)
                         buckets[key] = buckets[key] or {}
                         table.insert(buckets[key], { btn = btn, q = info and info.quality, name = name, order = order })
                     else empties[#empties + 1] = btn end
@@ -591,7 +594,12 @@ local function Layout(w)
             end
         end
         if #empties > 0 then
-            if p.hideEmpty then for k = 2, #empties do empties[k]:Hide() end; empties = { empties[1] } end
+            if p.hideEmpty then
+                -- 0.8.0: the hidden ones still count in the footer's free slots
+                free, total = free + #empties - 1, total + #empties - 1
+                for k = 2, #empties do empties[k]:Hide() end
+                empties = { empties[1] }
+            end
             out[#out + 1] = { slotsList = empties, label = "Empty", key = "empty" }
         end
         for k = 2, #sections do out[#out + 1] = sections[k] end
@@ -709,7 +717,7 @@ local function Layout(w)
             head = head + w.bagBar:GetHeight() + 6
         end
     end
-    local foot = (p.showFree ~= false or p.showMoney ~= false) and 40 or pad
+    local foot = (isBank or p.showFree ~= false or p.showMoney ~= false) and 40 or pad   -- 0.8.0: the bank's footer holds Take Reagents
     -- 0.6.2: the bank's bag slots and the purchase button sit under the header, as the bags' band does
     if isBank and w.bankBar then
         w.bankBar:ClearAllPoints(); w.bankBar:SetPoint("TOPLEFT", w, "TOPLEFT", pad, -head)
@@ -718,6 +726,7 @@ local function Layout(w)
     end
     -- 0.6.0: the Deposit button reads what it will move
     if w == win and w.depositB and w.depositB.text then w.depositB.text:SetText(ns.DepositLabel()) end
+    if w.takeB and w.takeB.text then w.takeB.text:SetText(ns.TakeLabel()) end   -- 0.8.0
     w.grid:ClearAllPoints(); w.grid:SetPoint("TOPLEFT", pad, -head)
     w.grid:SetSize(usedCols * (size + gap) - gap, rowsN * (size + gap) - gap + extra)
     -- w:SetSize(math.max(w.grid:GetWidth() + 2 * pad, 300), w.grid:GetHeight() + head + foot)   -- 0.3.0
@@ -999,6 +1008,10 @@ local function Build(name, titleText, bags, onClose, onSort, onJunk)
         w.toggles = { kr, rg, bb, cg }
         w.rightW = 6 + 22 + 6 + 22 + 4 + 22 + 10 + 4 * 26
         w.bagBar = BuildBagBar(w)
+    else
+        -- 0.8.0: the bank has the Categories button as well, with its own setting
+        w.toggles = { ToggleButton(w, "categories", "Categories", "bankCategories", "The bank's items in groups: quest, equipment, consumables, trade goods, other, junk.", "The bank's items in bag order.") }
+        w.rightW = 6 + 22 + 6 + 22 + 10 + 26
     end
     w.sortB:SetScript("OnClick", function()
         if InCombatLockdown() then ns.Print("not during a fight.") return end
@@ -1103,12 +1116,14 @@ function ns.IsReagentClass(classID)
     local R = Enum and Enum.ItemClass
     return classID ~= nil and (classID == ((R and R.Reagent) or 5) or classID == ((R and R.Tradegoods) or 7))
 end
-function ns.DepositLabel()
+local function ActionLabel(verb)
     local q = (query or ""):gsub("^%s+", ""):gsub("%s+$", "")
-    if q == "" then return "Deposit Reagents" end
+    if q == "" then return verb .. " Reagents" end
     if #q > 14 then q = q:sub(1, 13) .. "…" end
-    return "Deposit " .. q
+    return verb .. " " .. q
 end
+function ns.DepositLabel() return ActionLabel("Deposit") end
+function ns.TakeLabel() return ActionLabel("Take") end
 
 local depositing = false
 local function Deposit()
@@ -1155,6 +1170,98 @@ local function Deposit()
     end
 end
 ns.Deposit = Deposit
+
+-- ------------------------------------------------------------ 0.8.0: Take Reagents, the way back from the bank
+-- The bank's reagents go to the bags. The game has no such call of its own, so each stack is moved as a right click on
+-- it does (the game's own bank button calls UseContainerItem with the bank container and the slot, nothing else).
+-- A reagent: the classes above, or what the game itself marks as a crafting reagent (17th value of GetItemInfo): its own
+-- deposit takes those too. With a search, the button takes what the search finds, as Deposit does.
+-- Only the bank bags shown in the window are emptied, and only the stacks the bags have room for.
+local function SharesFamily(a, b)
+    a, b = tonumber(a) or 0, tonumber(b) or 0
+    while a > 0 and b > 0 do
+        if a % 2 == 1 and b % 2 == 1 then return true end
+        a, b = math.floor(a / 2), math.floor(b / 2)
+    end
+    return false
+end
+-- pure: the stacks that fit. stacks = { { id, count, max, family, reagent } }, rooms = { { free, family, reagent } }
+-- (reagent = the reagent bag), spare = { [id] = room left in the bags' stacks of this item }. Special bags fill first.
+function ns.PlanTake(stacks, rooms, spare)
+    local out, left = {}, {}
+    local function Room(st)
+        local normal
+        for _, r in ipairs(rooms) do
+            if r.free > 0 then
+                if r.reagent then if st.reagent then return r end
+                elseif (r.family or 0) == 0 then normal = normal or r
+                elseif SharesFamily(r.family, st.family) then return r end
+            end
+        end
+        return normal
+    end
+    for _, st in ipairs(stacks) do
+        local have = spare[st.id] or 0
+        local ok = st.count <= have
+        if not ok then
+            local r = Room(st)
+            if r then r.free = r.free - 1; have = have + math.max(st.max or 1, st.count); ok = true end
+        end
+        if ok then spare[st.id] = have - st.count; out[#out + 1] = st else left[#left + 1] = st end
+    end
+    return out, left
+end
+
+local function TakeFromBank()
+    if InCombatLockdown() then ns.Print("not during a fight.") return end
+    if not (bankWin and bankWin:IsShown()) then ns.Print("open the bank first.") return end
+    local reagents = (query or ""):match("^%s*$") ~= nil
+    local stacks, loading = {}, false
+    for _, bag in ipairs(ns.BankList()) do
+        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.hyperlink and info.itemID and not info.isLocked then
+                local name, _, _, _, _, kind, _, max, _, _, _, classID, _, _, _, _, crafting = C_Item.GetItemInfo(info.hyperlink)
+                if classID == nil and C_Item.GetItemInfoInstant then classID = select(6, C_Item.GetItemInfoInstant(info.hyperlink)) end
+                local isReagent = ns.IsReagentClass(classID) or crafting == true
+                local ok
+                if reagents then ok = isReagent else ok = ns.Matches(query, name, kind, ns.ItemLevelOf(info.hyperlink)) end
+                if ok then
+                    stacks[#stacks + 1] = { bag = bag, slot = slot, id = info.itemID, count = info.stackCount or 1, max = max,
+                                            reagent = isReagent, family = C_Item.GetItemFamily and C_Item.GetItemFamily(info.itemID) }
+                elseif name == nil then loading = true end   -- the client is still fetching this item: not known yet
+            end
+        end
+    end
+    if #stacks == 0 then
+        ns.Print(loading and "the bank's items are still loading: click again in a moment."
+            or (reagents and "no reagent in your bank." or ("no item in your bank matches \"" .. query .. "\".")))
+        return
+    end
+    -- the room in the bags: free slots per bag, and what the stacks already there can still take
+    local RB = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
+    local wanted, rooms, spare = {}, {}, {}
+    for _, st in ipairs(stacks) do wanted[st.id] = st.max or 1 end
+    for _, bag in ipairs(BagList()) do
+        local free = 0
+        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if not info then free = free + 1
+            elseif info.itemID and wanted[info.itemID] then
+                spare[info.itemID] = (spare[info.itemID] or 0) + math.max(0, wanted[info.itemID] - (info.stackCount or 1))
+            end
+        end
+        rooms[#rooms + 1] = { free = free, family = BagFamily(bag), reagent = bag == RB }
+    end
+    local list, left = ns.PlanTake(stacks, rooms, spare)
+    local word = reagents and "reagent" or "item"
+    local function Stacks(n) return n .. " " .. word .. " stack" .. (n > 1 and "s" or "") end
+    if #list == 0 then ns.Print("your bags are full: " .. Stacks(#left) .. " left in the bank.") return end
+    ns.Print("taking " .. Stacks(#list) .. " from the bank." .. (#left > 0 and (" Your bags are full: " .. Stacks(#left) .. " left in the bank.") or "")
+        .. (loading and " Some items were still loading: click again for the rest." or ""))
+    for _, it in ipairs(list) do C_Container.UseContainerItem(it.bag, it.slot) end
+end
+ns.TakeFromBank = TakeFromBank
 
 -- ------------------------------------------------------------ 0.6.0: the bank's bag slots and the purchase
 -- Forever's bank bags are slots of the Characterbanktab container (ElvUI reads them the same way): slot 1 is the base
@@ -1430,6 +1537,17 @@ ns.Module("bags", function()
     -- 0.6.0: the bank's bag slots and Buy bag slot (the purchase is set up again each time the bank opens)
     bankWin.bankBar = BuildBankBar(bankWin)
     ns.SetupBankBuy(bankWin.bankBar.buy)
+    -- 0.8.0: the way back: the bank's reagents to the bags. The click calls it directly (no ns.Safe around the moves)
+    bankWin.takeB = SmallButton(bankWin, "Take Reagents", 124)
+    bankWin.takeB:SetPoint("BOTTOMRIGHT", -10, 9)
+    bankWin.takeB:SetScript("OnClick", TakeFromBank)
+    bankWin.takeB:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(ns.TakeLabel(), 1, 0.54, 0.24)
+        GameTooltip:AddLine("Moves them from the bank to your bags, as many as fit. A bank bag you have hidden is left alone.", 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    bankWin.takeB:HookScript("OnLeave", function() GameTooltip:Hide() end)
     -- make the slot pool now, out of combat
     for _, bag in ipairs(BagList()) do
         for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do MakeSlot(win, bag, slot) end

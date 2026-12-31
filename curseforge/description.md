@@ -37,8 +37,9 @@ Every bag in one compact window, in the Free suite's look.
 - Free slots and money at the bottom, **Sort** and **Sell grey items** buttons.
 - The **bank** in the same look, next to your bags, with its **bag slots**: click one to show or hide its items, drag a bag in or out, and see the price of the next slot to buy.
 - **Deposit**: one button moves your reagents to the bank, or what your search finds.
+- **Take Reagents**: one button at the bank brings them back to your bags, as many as fit, or takes what your search finds.
 - **Alts**: the bags, bank and keyring of your other characters, each with the date it was last read (read only).
-- **Categories** (header button, or Options › Groups): your items in labelled groups — New, Quest items (grey quest items included, never sold), Equipment, Consumables, Trade goods and reagents, Ammunition and bags, Other, Junk, then the empty slots — better quality first in each group.
+- **Categories** (header button of the bags and of the bank, or the options): your items in labelled groups — New, Quest items (grey quest items included, never sold), Equipment, Consumables, Trade goods and reagents, Ammunition and bags, Other, Junk, then the empty slots — better quality first in each group.
 - Columns, slot size, spacing and scale are yours to set.
 
 Items work exactly as in the game's bags (use, move, sell, split): each slot is the game's own item button.

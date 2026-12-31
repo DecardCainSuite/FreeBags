@@ -1,3 +1,9 @@
+## Free Bags 0.8.0
+
+- **Take Reagents**: a button at the bottom of the bank window brings the reagents of your bank back to your bags, as many as fit; the chat says how many are left when your bags are full. Type a search and it reads "Take <search>" and takes what the search finds, like Deposit. A bank bag you have hidden is left alone.
+- **Categories in the bank**: the bank window has the same Categories button as the bags, with its own setting.
+- With Categories and "Hide empty slots" both on, the number of free slots was wrong (it counted one). Fixed.
+
 ## Free Bags 0.7.1
 
 - **Characters window (Alts)**: the bags, the bank and the keyring each have their own section, with the date they were last read.
