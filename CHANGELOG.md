@@ -1,3 +1,7 @@
+## Free Bags 0.8.1
+
+- **New icon**: the whole Free suite has new icons, one object per addon in the same colours, easier to tell apart in the AddOns list and in Free Hub.
+
 ## Free Bags 0.8.0
 
 - **Take Reagents**: a button at the bottom of the bank window brings the reagents of your bank back to your bags, as many as fit; the chat says how many are left when your bags are full. Type a search and it reads "Take <search>" and takes what the search finds, like Deposit. A bank bag you have hidden is left alone.
