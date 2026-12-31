@@ -26,22 +26,61 @@ The pictures are drawn outside the game by running the addon's own code, with th
 
 # Free Bags
 
-Every bag in one compact window, in the Free suite's look.
+![All bags in one window](https://raw.githubusercontent.com/DecardCainSuite/FreeBags/main/curseforge/page/bags.webp)
 
-- Opens with the bag key; the game's own bag windows stay closed.
-- **Your bags in a band** under the title: free slots per bag, hover one to see its slots, drag a bag in or out.
-- The **reagent bag** in a group of its own, and the **keyring** under the bags if you want it (only the keys you carry): one icon button each.
-- **Special bags** — quivers, ammo pouches, soul bags, profession bags — get their own group, named after the bag with what it holds and its free slots ("Light Quiver · arrows only (1 / 6 free)"). Hover an empty slot to see what it takes.
-- **Search** by name, type or item level (`ilvl>=600`, `ilvl:580-600`): other items fade out.
-- Quality borders, item level on weapons and armour, grey items dimmed.
-- Free slots and money at the bottom, **Sort** and **Sell grey items** buttons.
-- The **bank** in the same look, next to your bags, with its **bag slots**: click one to show or hide its items, drag a bag in or out, and see the price of the next slot to buy.
-- **Deposit**: one button moves your reagents to the bank, or what your search finds.
-- **Take Reagents**: one button at the bank brings them back to your bags, as many as fit, or takes what your search finds.
-- **Alts**: the bags, bank and keyring of your other characters, each with the date it was last read (read only).
-- **Categories** (header button of the bags and of the bank, or the options): your items in labelled groups — New, Quest items (grey quest items included, never sold), Equipment, Consumables, Trade goods and reagents, Ammunition and bags, Other, Junk, then the empty slots — better quality first in each group.
-- Columns, slot size, spacing and scale are yours to set.
+All your bags in one window, opened with your usual key.
 
-Items work exactly as in the game's bags (use, move, sell, split): each slot is the game's own item button.
+## Search
 
-Part of the **Free suite**: options open in Free Hub when it is installed.
+Type part of a name and everything else fades. Item levels work too: `ilvl>=50` or `ilvl:40-50`.
+
+![Searching for cloth](https://raw.githubusercontent.com/DecardCainSuite/FreeBags/main/curseforge/page/search.gif)
+
+## Quivers, keys and reagents
+
+They get their own rows, with what they can hold and how much room is left.
+
+![Quiver, reagents and keyring](https://raw.githubusercontent.com/DecardCainSuite/FreeBags/main/curseforge/page/special.webp)
+
+## Bank
+
+It opens next to your bags. **Deposit Reagents** sends your materials to the bank, **Take Reagents** brings them back.
+
+![Bank and bags side by side](https://raw.githubusercontent.com/DecardCainSuite/FreeBags/main/curseforge/page/bank.webp)
+
+## Categories
+
+One button sorts your items into groups: new, quest, equipment, consumables, trade goods, junk.
+
+![Items in groups](https://raw.githubusercontent.com/DecardCainSuite/FreeBags/main/curseforge/page/categories.webp)
+
+## Your other characters
+
+The **Alts** button shows what they carry and what is in their bank, as of the last time you played them.
+
+Every slot is still the game's own item button, so using, splitting and selling work the way you are used to. `/fbags` opens the options.
+
+## What's new
+
+**0.8.0**
+
+- Take Reagents brings your materials back from the bank, or only what you searched for
+- Categories in the bank too
+
+**0.7.1**
+
+- Your other characters: bags, bank and keyring in separate sections, each with its date
+- Their bags are saved after each change, not only when you close the window
+
+---
+
+Found a bug, or something missing? Tell me in the comments or on [GitHub](https://github.com/DecardCainSuite/FreeBags/issues).
+
+Most windows on this page are drawn from the addon's own code, with sample data.
+
+
+## Support my work
+
+I make these addons on my own and they are free. If they are useful to you and you want to help, thank you!
+
+[![Ko-fi](https://raw.githubusercontent.com/DecardCainSuite/FreeHub/main/curseforge/page/kofi.png)](https://ko-fi.com/decardcain)[![PayPal](https://raw.githubusercontent.com/DecardCainSuite/FreeHub/main/curseforge/page/paypal.png)](https://paypal.me/flocautank)
