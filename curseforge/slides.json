@@ -9,7 +9,7 @@
     "bullets": ["Hover an empty slot to see what it takes", "The reagent bag apart", "The keyring under the bags, if you want it"],
     "shots": [ { "id": "special", "what": "The quiver, reagent and keyring groups, an empty quiver slot hovered" } ] },
   { "wide": true, "title": "The bank, next to your bags", "text": "At a banker, the bank opens in the same look, with its own search and sort.",
-    "bullets": ["One button deposits your reagents", "Bank bag slots: click one to hide or show its items", "The price of the next slot"],
+    "bullets": ["**Deposit Reagents** and **Take Reagents**: one click each way", "**Categories**: the bank in labelled groups too", "Bank bag slots: click one to hide or show its items", "The price of the next slot"],
     "shots": [ { "id": "bank", "what": "The bank and the bags side by side" } ] },
   { "title": "Your other characters", "text": "The **Alts** button shows the bags, bank and keyring of your other characters, each with the date it was last read.",
     "bullets": ["Pick a character, filter by name or type", "Read only: nothing can move", "Kept on your computer, can be turned off"],

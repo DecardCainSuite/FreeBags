@@ -162,7 +162,7 @@ SCENES = {
         return FreeBagsFrame, GameTooltip
     end },
     { "bank", function()
-        GameTooltip:Hide(); Set("showKeyring", false)
+        GameTooltip:Hide(); Set("showKeyring", false); Set("bankCategories", true)
         for k, b in pairs(BANK) do BAGS[k] = b end
         local w = FreeBagsFrame
         ns.P().bankPos = { corner = "TOPLEFT", x = math.floor(w:GetLeft() - 588), y = math.floor(w:GetTop() - SCREEN_H) }   -- dragged beside the bags
